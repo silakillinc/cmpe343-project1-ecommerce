@@ -12,6 +12,7 @@
 
 # Package Files #
 *.jar
+!lib/mysql-connector-j-8.2.0.jar
 *.war
 *.nar
 *.ear
