@@ -134,4 +134,34 @@ public class CartService {
 
         return vatTotal;
     }
+
+    /**
+     * Calculates the shipping fee.
+     * Free shipping applies when the cart total including VAT
+     * reaches 500 TL before coupon discount.
+     */
+    public double calculateShippingFee(int userId) {
+
+        double totalBeforeDiscount =
+                calculateSubtotal(userId) + calculateVAT(userId);
+
+        if (totalBeforeDiscount >= 500.0) {
+            return 0.0;
+        }
+
+        return 49.90;
+    }
+
+    /**
+     * Calculates the final checkout total.
+     */
+    public double calculateFinalTotal(int userId, double discount) {
+
+        double subtotal = calculateSubtotal(userId);
+        double vat = calculateVAT(userId);
+        double shippingFee = calculateShippingFee(userId);
+
+        return subtotal + vat + shippingFee - discount;
+    }
+
 }

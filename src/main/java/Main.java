@@ -44,7 +44,10 @@ double discount = couponService.calculateDiscount(
 
 System.out.println("Discount: " + discount);
 
-System.out.println("Total After Discount: " + (subtotal - discount));
+System.out.println("Shipping Fee: " + cartService.calculateShippingFee(1));
+
+System.out.println("Final Total: " +
+        cartService.calculateFinalTotal(1, discount));
 
 couponService.useCoupon(1, "SAVE10");
         System.out.println("VAT: " + cartService.calculateVAT(1));
