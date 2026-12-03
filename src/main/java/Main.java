@@ -76,17 +76,36 @@ public class Main {
         }
 
         try {
-            String storedHash = users.findPasswordHash(username.strip());
+            UserRepository.LoginUser user = users.findLoginUser(username.strip());
 
-            if (storedHash != null && PasswordHasher.matches(password, storedHash)) {
-                System.out.println("Login successful.");
+if (user != null && PasswordHasher.matches(password, user.passwordHash())) {
+    System.out.printf("Login successful. Welcome, %s! Role: %s%n",
+            user.username(), user.role());
+            if ("CUSTOMER".equals(user.role())) {
+                customerMenu(console, user.username());
             } else {
-                System.out.println("Invalid username or password.");
+                System.out.println("A menu is not available for this role yet.");
             }
+} else {
+    System.out.println("Invalid username or password.");
+}
         } catch (SQLException | GeneralSecurityException exception) {
             System.out.println("Could not complete login.");
         } finally {
             Arrays.fill(password, '\0');
+        }
+    }
+    private static void customerMenu(Console console, String username) {
+        while (true) {
+            System.out.printf("%nCustomer Menu (%s)%n", username);
+            System.out.println("0. Logout");
+    
+            String choice = console.readLine("Choose an option: ");
+            if (choice == null || choice.strip().equals("0")) {
+                return;
+            }
+    
+            System.out.println("Invalid option.");
         }
     }
 }

@@ -21,16 +21,27 @@ public class UserRepository {
             statement.executeUpdate();
         }
     }
-    public String findPasswordHash(String username) throws SQLException {
-        String sql = "SELECT password_hash FROM users WHERE username = ?";
-    
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, username);
-    
-            try (var result = statement.executeQuery()) {
-                return result.next() ? result.getString("password_hash") : null;
+    public record LoginUser(int userId, String username, String passwordHash, String role) {}
+
+public LoginUser findLoginUser(String username) throws SQLException {
+    String sql = "SELECT user_id, username, password_hash, role FROM users WHERE username = ?";
+
+    try (Connection connection = DatabaseConnection.getConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+        statement.setString(1, username);
+
+        try (var result = statement.executeQuery()) {
+            if (!result.next()) {
+                return null;
             }
+
+            return new LoginUser(
+                    result.getInt("user_id"),
+                    result.getString("username"),
+                    result.getString("password_hash"),
+                    result.getString("role")
+            );
         }
     }
+}
 }
