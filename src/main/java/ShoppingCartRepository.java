@@ -8,30 +8,85 @@ import java.util.List;
 /** Stores shopping cart items in MySQL. */
 public class ShoppingCartRepository {
 
-    /**
-     * Adds one unit of an active product to the signed-in user's cart.
+        /**
+     * Adds the requested quantity when the user's combined cart quantity fits the stock.
      *
      * @param userId ID of the signed-in user
      * @param productId ID of the selected product
-     * @return true if a unit was added, or false if the product was unavailable
+     * @param quantity number of units to add
+     * @throws IllegalStateException if the product is unavailable or stock is insufficient
      * @throws SQLException if the database operation fails
      */
-    public boolean addOne(int userId, int productId) throws SQLException {
-        String sql = """
-                INSERT INTO cart_items (user_id, product_id, quantity)
-                SELECT ?, product_id, 1
-                FROM products
-                WHERE product_id = ? AND is_active = TRUE AND stock_quantity > 0
-                ON DUPLICATE KEY UPDATE quantity = cart_items.quantity + 1
-                """;
-
-        try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, userId);
-            statement.setInt(2, productId);
-            return statement.executeUpdate() > 0;
+        public void addProduct(int userId, int productId, int quantity) throws SQLException {
+            String productSql = """
+                    SELECT stock_quantity
+                    FROM products
+                    WHERE product_id = ? AND is_active = TRUE
+                    FOR UPDATE
+                    """;
+            String cartSql = """
+                    SELECT quantity FROM cart_items
+                    WHERE user_id = ? AND product_id = ?
+                    FOR UPDATE
+                    """;
+            String saveSql = """
+                    INSERT INTO cart_items (user_id, product_id, quantity)
+                    VALUES (?, ?, ?)
+                    ON DUPLICATE KEY UPDATE quantity = ?
+                    """;
+    
+            try (Connection connection = DatabaseConnection.getConnection()) {
+                connection.setAutoCommit(false);
+    
+                try {
+                    int stock;
+                    try (var product = connection.prepareStatement(productSql)) {
+                        product.setInt(1, productId);
+                        try (var row = product.executeQuery()) {
+                            if (!row.next()) {
+                                throw new IllegalStateException("Product not found or unavailable.");
+                            }
+                            stock = row.getInt("stock_quantity");
+                        }
+                    }
+    
+                    int inCart = 0;
+                    try (var cart = connection.prepareStatement(cartSql)) {
+                        cart.setInt(1, userId);
+                        cart.setInt(2, productId);
+                        try (var row = cart.executeQuery()) {
+                            if (row.next()) {
+                                inCart = row.getInt("quantity");
+                            }
+                        }
+                    }
+    
+                    int availableToAdd = Math.max(0, stock - inCart);
+                    if (quantity <= 0 || quantity > availableToAdd) {
+                        throw new IllegalStateException(
+                                "You can add up to " + availableToAdd + " more unit(s).");
+                    }
+    
+                    int newQuantity = inCart + quantity;
+                    try (var save = connection.prepareStatement(saveSql)) {
+                        save.setInt(1, userId);
+                        save.setInt(2, productId);
+                        save.setInt(3, newQuantity);
+                        save.setInt(4, newQuantity);
+                        save.executeUpdate();
+                    }
+    
+                    connection.commit();
+                } catch (SQLException | RuntimeException exception) {
+                    try {
+                        connection.rollback();
+                    } catch (SQLException rollbackError) {
+                        exception.addSuppressed(rollbackError);
+                    }
+                    throw exception;
+                }
+            }
         }
-    }
         /**
      * Represents one product and its current price in a user's cart.
      *
