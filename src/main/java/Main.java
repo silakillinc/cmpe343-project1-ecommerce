@@ -2,6 +2,7 @@ import java.io.Console;
 import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.math.BigDecimal;
 
 	/** Runs the terminal menus for registration, login, and account settings. */
 
@@ -167,11 +168,16 @@ private static void register(Console console, UserRepository users) {
      * @param exitLabel label for the option that leaves this menu
      */
 
-    private static void customerMenu(Console console, UserRepository users, int userId,
-        String fullName, String exitLabel) {
+            private static void customerMenu(Console console, UserRepository users, int userId,
+                String fullName, String exitLabel) {
         while (true) {
         System.out.printf("%n%sCustomer Menu (%s)%s%n", CYAN, fullName, RESET);
         System.out.println("1. Account Settings");
+        System.out.println("2. Add product to cart");
+        System.out.println("3. View cart");
+        System.out.println("4. Remove product from cart");
+        System.out.println("5. Checkout (Cash on Delivery)");
+        System.out.println("6. Order history");
         System.out.println("0. " + exitLabel);
 
         String choice = console.readLine("Choose an option: ");
@@ -181,6 +187,11 @@ private static void register(Console console, UserRepository users) {
 
         switch (choice.strip()) {
         case "1" -> accountSettings(console, users, userId);
+        case "2" -> addProductToCart(console, userId);
+        case "3" -> viewCart(userId);
+        case "4" -> removeProductFromCart(console, userId);
+        case "5" -> checkout(console, userId);
+        case "6" -> showOrderHistory(userId);
         default -> System.out.println("Invalid option.");
         }
         }
@@ -303,6 +314,150 @@ private static void register(Console console, UserRepository users) {
             } catch (SQLException exception) {
                 System.out.println(RED + "Could not save the change. Please try again." + RESET);
             }
+         
         }
     }
+    /**
+ * Reads a product ID and adds one unit to the signed-in user's cart.
+ *
+ * @param console terminal used to read the product ID
+ * @param userId ID of the signed-in user
+ */
+private static void addProductToCart(Console console, int userId) {
+    String input = console.readLine("Product ID (Enter to cancel): ");
+    if (input == null || input.isBlank()) {
+        return;
+    }
+
+    try {
+        int productId = Integer.parseInt(input.strip());
+        if (productId <= 0) {
+            System.out.println("Enter a positive product ID.");
+            return;
+        }
+
+        if (new ShoppingCartRepository().addOne(userId, productId)) {
+            System.out.println("Product added to cart.");
+        } else {
+            System.out.println("Product not found or out of stock.");
+        }
+    } catch (NumberFormatException exception) {
+        System.out.println("Enter a whole number for the product ID.");
+    } catch (SQLException exception) {
+        System.out.println("Could not add the product to your cart.");
+    }
 }
+    /**
+     * Displays the cart and its estimated total before any coupon discount.
+     *
+     * @param userId ID of the signed-in user
+     */
+    private static void viewCart(int userId) {
+        try {
+            var lines = new ShoppingCartRepository().findCartLines(userId);
+            if (lines.isEmpty()) {
+                System.out.println("Your cart is empty.");
+                return;
+            }
+
+            CartPricing.Totals totals = CartPricing.calculate(lines);
+
+            System.out.println("\nShopping Cart");
+            for (var line : lines) {
+                BigDecimal lineTotal = line.price().multiply(BigDecimal.valueOf(line.quantity()));
+                System.out.printf("#%d %s | %d x %.2f TL | %.2f TL%n",
+                        line.productId(), line.name(), line.quantity(), line.price(), lineTotal);
+            }
+            
+            System.out.printf("Subtotal: %.2f TL%n", totals.subtotal());
+            System.out.printf("VAT: %.2f TL%n", totals.vat());
+            System.out.printf("Shipping: %.2f TL%n", totals.shipping());
+            System.out.printf("Total before coupon: %.2f TL%n", totals.totalBeforeCoupon()); 
+        } catch (SQLException exception) {
+            System.out.println("Could not load your cart. Please try again.");
+        }
+    }
+        /**
+     * Reads a product ID and removes that product from the user's cart.
+     *
+     * @param console terminal used to read the product ID
+     * @param userId ID of the signed-in user
+     */
+        private static void removeProductFromCart(Console console, int userId) {
+            String input = console.readLine("Product ID to remove (Enter to cancel): ");
+            if (input == null || input.isBlank()) {
+                return;
+            }
+    
+            try {
+                int productId = Integer.parseInt(input.strip());
+                if (productId <= 0) {
+                    System.out.println("Enter a positive product ID.");
+                    return;
+                }
+    
+                if (new ShoppingCartRepository().removeProduct(userId, productId)) {
+                    System.out.println("Product removed from cart.");
+                } else {
+                    System.out.println("That product is not in your cart.");
+                }
+            } catch (NumberFormatException exception) {
+                System.out.println("Enter a whole number for the product ID.");
+            } catch (SQLException exception) {
+                System.out.println("Could not remove the product from your cart.");
+            }
+        }
+            /**
+     * Asks for confirmation and places a cash-on-delivery order.
+     *
+     * @param console terminal used to read the confirmation
+     * @param userId ID of the signed-in buyer
+     */
+    private static void checkout(Console console, int userId) {
+        String couponCode = console.readLine("Coupon code (Enter for no coupon): ");
+        if (couponCode == null) {
+            return;
+        }
+        String answer = console.readLine("Place order with Cash on Delivery? (y/N): ");
+        if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
+            System.out.println("Checkout cancelled.");
+            return;
+        }
+
+        try {
+            int orderId = new CheckoutService().checkout(userId,couponCode);
+            System.out.printf("Order #%d completed. Payment method: Cash on Delivery.%n", orderId);
+        } catch (IllegalStateException exception) {
+            System.out.println(RED + exception.getMessage() + RESET);
+        } catch (SQLException exception) {
+            System.out.println(RED + "Checkout failed. Please try again." + RESET);
+    System.err.printf("SQLState: %s | Error code: %d | Message: %s%n",
+            exception.getSQLState(), exception.getErrorCode(), exception.getMessage());
+            
+        }
+    }
+        /**
+     * Displays the signed-in buyer's recorded orders.
+     *
+     * @param userId ID of the signed-in buyer
+     */
+        private static void showOrderHistory(int userId) {
+            try {
+                var orders = new CheckoutService().findOrders(userId);
+                if (orders.isEmpty()) {
+                    System.out.println("You have no orders yet.");
+                    return;
+                }
+    
+                System.out.println("\nOrder History");
+                for (var order : orders) {
+                    System.out.printf("#%d | %s | %.2f TL | %s%n",
+                            order.id(), order.createdAt(), order.total(), order.status());
+                }
+            } catch (SQLException exception) {
+                System.out.println(RED + "Could not load your order history." + RESET);
+            }
+        }
+    } 
+
+        
