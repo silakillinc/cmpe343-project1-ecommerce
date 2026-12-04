@@ -7,7 +7,14 @@ public class CartPricing {
     private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("500.00");
     private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("49.90");
 
-    /** Cart amounts before any coupon discount. */
+    /**
+     * Holds the cart totals before any coupon discount.
+     *
+     * @param subtotal product total before VAT
+     * @param vat total VAT amount
+     * @param shipping shipping fee
+     * @param totalBeforeCoupon subtotal plus VAT and shipping
+     */
     public record Totals(BigDecimal subtotal, BigDecimal vat, BigDecimal shipping,
                          BigDecimal totalBeforeCoupon) {}
 

@@ -419,12 +419,6 @@ private static void register(Console console, UserRepository users) {
                 System.out.println("Could not remove the product from your cart.");
             }
         }
-            /**
-     * Asks for confirmation and places a cash-on-delivery order.
-     *
-     * @param console terminal used to read the confirmation
-     * @param userId ID of the signed-in buyer
-     */
         /**
      * Shows the total and asks for confirmation before placing an order.
      *
