@@ -47,18 +47,23 @@ public class UserRepository {
             }
         }
     }
-    public boolean changeFirstName(int userId, String firstName) throws SQLException {
-        String newName = firstName.strip();
-        if (newName.isEmpty() || newName.codePointCount(0, newName.length()) > 50) {
-            throw new IllegalArgumentException("First name must contain 1 to 50 characters.");
-        }
+    public boolean changeAccountField(int userId, AccountField field, String input)
+        throws SQLException {
+    String newName = input.strip();
+    if (newName.isEmpty() || newName.codePointCount(0, newName.length()) > field.maxLength) {
+        throw new IllegalArgumentException(
+                field.label + " must contain 1 to " + field.maxLength + " characters.");
+    }
+    if (field == AccountField.EMAIL && !newName.matches("[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+")) {
+        throw new IllegalArgumentException("Enter an email like name@example.com.");
+    }
 
-        String readSql = "SELECT name FROM users WHERE user_id = ? FOR UPDATE";
-        String updateSql = "UPDATE users SET name = ? WHERE user_id = ?";
-        String historySql = """
-                INSERT INTO account_changes (user_id, field_name, old_value, new_value)
-                VALUES (?, 'name', ?, ?)
-                """;
+    String readSql = "SELECT " + field.column + " FROM users WHERE user_id = ? FOR UPDATE";
+    String updateSql = "UPDATE users SET " + field.column + " = ? WHERE user_id = ?";
+    String historySql = """
+            INSERT INTO account_changes (user_id, field_name, old_value, new_value)
+            VALUES (?, ?, ?, ?)
+            """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
@@ -73,7 +78,7 @@ public class UserRepository {
                     if (!result.next()) {
                         throw new SQLException("Account not found.");
                     }
-                    oldName = result.getString("name");
+                    oldName = result.getString(1);
                 }
 
                 if (oldName.equals(newName)) {
@@ -86,8 +91,9 @@ public class UserRepository {
                 update.executeUpdate();
 
                 history.setInt(1, userId);
-                history.setString(2, oldName);
-                history.setString(3, newName);
+                history.setString(2, field.column);
+                history.setString(3, oldName);
+                history.setString(4, newName);
                 history.executeUpdate();
 
                 connection.commit();
@@ -102,17 +108,17 @@ public class UserRepository {
             }
         }
     }
-    public boolean undoLastFirstNameChange(int userId) throws SQLException {
+    public boolean undoLastAccountChange(int userId, AccountField field) throws SQLException {
         String lockSql = "SELECT user_id FROM users WHERE user_id = ? FOR UPDATE";
         String findSql = """
                 SELECT change_id, old_value
                 FROM account_changes
-                WHERE user_id = ? AND field_name = 'name' AND is_undone = FALSE
+                WHERE user_id = ? AND field_name = ? AND is_undone = FALSE
                 ORDER BY change_id DESC
                 LIMIT 1
                 FOR UPDATE
                 """;
-        String restoreSql = "UPDATE users SET name = ? WHERE user_id = ?";
+        String restoreSql = "UPDATE users SET " + field.column + " = ? WHERE user_id = ?";
         String markSql = "UPDATE account_changes SET is_undone = TRUE WHERE change_id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection()) {
@@ -130,6 +136,7 @@ public class UserRepository {
                 }
 
                 find.setInt(1, userId);
+                find.setString(2, field.column);
                 int changeId;
                 String previousName;
                 try (var result = find.executeQuery()) {
@@ -158,6 +165,21 @@ public class UserRepository {
                 }
                 throw exception;
             }
+        }
+    }
+    public enum AccountField {
+        FIRST_NAME("name", "First name", 50),
+        LAST_NAME("surname", "Last name", 50),
+        EMAIL("email", "Email", 100);
+    
+        private final String column;
+        private final int maxLength;
+        public final String label;
+    
+        AccountField(String column, String label, int maxLength) {
+            this.column = column;
+            this.label = label;
+            this.maxLength = maxLength;
         }
     }
     

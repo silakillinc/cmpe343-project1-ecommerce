@@ -160,51 +160,63 @@ default -> System.out.println("Invalid option.");
         while (true) {
             System.out.println("\nAccount Settings");
             System.out.println("1. Change first name");
-            System.out.println("2. Undo last first name change");
+            System.out.println("2. Change last name");
+            System.out.println("3. Change email");
+            System.out.println("4. Undo last first name change");
+            System.out.println("5. Undo last last name change");
+            System.out.println("6. Undo last email change");
             System.out.println("0. Back");
     
-            String choice = console.readLine("Choose an option: ");
-            if (choice == null || choice.strip().equals("0")) {
+            String input = console.readLine("Choose an option: ");
+            if (input == null || input.strip().equals("0")) {
                 return;
             }
-            if (choice.strip().equals("2")) {
-                String confirmation = console.readLine("Undo your last first name change? (y/N): ");
-                if (confirmation == null || !confirmation.strip().equalsIgnoreCase("y")) {
-                    System.out.println("Undo cancelled.");
-                    continue;
-                }
-            
-                try {
-                    if (users.undoLastFirstNameChange(userId)) {
-                        System.out.println(GREEN + "First name restored." + RESET);
-                    } else {
-                        System.out.println("There is no first name change to undo.");
-                    }
-                } catch (SQLException exception) {
-                    System.out.println(RED + "Could not undo the change. Please try again." + RESET);
-                }
-                continue;
-            }
-            if (!choice.strip().equals("1")) {
+    
+            String choice = input.strip();
+            UserRepository.AccountField field = switch (choice) {
+                case "1", "4" -> UserRepository.AccountField.FIRST_NAME;
+                case "2", "5" -> UserRepository.AccountField.LAST_NAME;
+                case "3", "6" -> UserRepository.AccountField.EMAIL;
+                default -> null;
+            };
+    
+            if (field == null) {
                 System.out.println("Invalid option.");
                 continue;
             }
     
-            String newName = console.readLine("New first name (1–50 characters, Enter to cancel): ");
-            if (newName == null || newName.isEmpty()) {
-                continue;
-            }
-    
             try {
-                if (users.changeFirstName(userId, newName)) {
-                    System.out.println(GREEN + "First name updated." + RESET);
-                } else {
-                    System.out.println("That is already your first name.");
+                switch (choice) {
+                    case "1", "2", "3" -> {
+                        String value = console.readLine("New %s (Enter to cancel): ", field.label);
+                        if (value == null || value.isEmpty()) {
+                            continue;
+                        }
+                        if (users.changeAccountField(userId, field, value)) {
+                            System.out.println(GREEN + field.label + " updated." + RESET);
+                        } else {
+                            System.out.println("That is already the current value.");
+                        }
+                    }
+                    case "4", "5", "6" -> {
+                        String answer = console.readLine("Undo the latest change to %s? (y/N): ", field.label);
+                        if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
+                            System.out.println("Undo cancelled.");
+                            continue;
+                        }
+                        if (users.undoLastAccountChange(userId, field)) {
+                            System.out.println(GREEN + field.label + " restored." + RESET);
+                        } else {
+                            System.out.println("There is no change to undo for this field.");
+                        }
+                    }
                 }
             } catch (IllegalArgumentException exception) {
                 System.out.println(RED + exception.getMessage() + RESET);
+            } catch (java.sql.SQLIntegrityConstraintViolationException exception) {
+                System.out.println(RED + "That value may already be in use. No change was saved." + RESET);
             } catch (SQLException exception) {
-                System.out.println(RED + "Could not update your first name. Please try again." + RESET);
+                System.out.println(RED + "Could not save the change. Please try again." + RESET);
             }
         }
     }
