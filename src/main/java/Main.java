@@ -3,6 +3,8 @@ import java.security.GeneralSecurityException;
 import java.sql.SQLException;
 import java.util.Arrays;
 
+	/** Runs the terminal menus for registration, login, and account settings. */
+
 public class Main {
     private static final String CYAN = "\u001B[36m";
     private static final String GREEN = "\u001B[32m";
@@ -40,6 +42,12 @@ public class Main {
         }
     }
 
+    /**
+     * Reads registration details and creates a customer account.
+     * @param console terminal used to read input
+     * @param users repository used to save the account
+     */
+
     private static void register(Console console, UserRepository users) {
         String username = console.readLine("Username: ");
         String name = console.readLine("First name: ");
@@ -71,6 +79,12 @@ public class Main {
             Arrays.fill(password, '\0');
         }
     }
+
+    /**
+     * Verifies the supplied credentials and opens the menu for the user's role.
+     * @param console terminal used to read input
+     * @param users repository used to look up the account
+     */
 
     private static void login(Console console, UserRepository users) {
         String username = console.readLine("Username: ");
@@ -106,24 +120,40 @@ public class Main {
             Arrays.fill(password, '\0');
         }
     }
+
+    /**
+     * Shows the shared customer menu until the user leaves it.
+     * @param console terminal used to read menu choices
+     * @param users repository used for account settings
+     * @param userId ID of the signed-in user
+     * @param fullName name displayed in the menu heading
+     * @param exitLabel label for the option that leaves this menu
+     */
+
     private static void customerMenu(Console console, UserRepository users, int userId,
         String fullName, String exitLabel) {
-while (true) {
-System.out.printf("%n%sCustomer Menu (%s)%s%n", CYAN, fullName, RESET);
-System.out.println("1. Account Settings");
-System.out.println("0. " + exitLabel);
+        while (true) {
+        System.out.printf("%n%sCustomer Menu (%s)%s%n", CYAN, fullName, RESET);
+        System.out.println("1. Account Settings");
+        System.out.println("0. " + exitLabel);
 
-String choice = console.readLine("Choose an option: ");
-if (choice == null || choice.strip().equals("0")) {
-return;
-}
+        String choice = console.readLine("Choose an option: ");
+        if (choice == null || choice.strip().equals("0")) {
+        return;
+        }
 
-switch (choice.strip()) {
-case "1" -> accountSettings(console, users, userId);
-default -> System.out.println("Invalid option.");
-}
-}
-}
+        switch (choice.strip()) {
+        case "1" -> accountSettings(console, users, userId);
+        default -> System.out.println("Invalid option.");
+        }
+        }
+        }
+
+        /**
+     * Prints a message followed by an animated sequence of dots.
+     * @param message startup or shutdown message
+     */
+
     private static void animate(String message) {
         System.out.print(message);
         for (int step = 0; step < 3; step++) {
@@ -138,6 +168,16 @@ default -> System.out.println("Invalid option.");
         }
         System.out.println();
     }
+
+    /**
+     * Shows the seller or admin menu and provides access to the shared customer menu.
+     * @param console terminal used to read menu choices
+     * @param users repository used for account settings
+     * @param userId ID of the signed-in user
+     * @param fullName name displayed in the menu heading
+     * @param roleLabel role displayed in the menu heading
+     */
+
     private static void roleMenu(Console console,UserRepository users, int userId,
         String fullName, String roleLabel) {
         while (true) {
@@ -156,6 +196,14 @@ default -> System.out.println("Invalid option.");
             }
         }
     }
+
+    /**
+     * Lets the signed-in user update profile fields or confirm an undo.
+     * @param console terminal used to read menu choices and profile values
+     * @param users repository used to update or restore profile values
+     * @param userId ID of the signed-in user
+     */
+
     private static void accountSettings(Console console, UserRepository users, int userId) {
         while (true) {
             System.out.println("\nAccount Settings");

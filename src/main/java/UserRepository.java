@@ -2,7 +2,22 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
+/**
+ * Reads and updates user accounts in MySQL.
+ * Stores profile changes so users can undo them.
+ */
+
 public class UserRepository {
+    /**
+    * Registers a new customer with a hashed password.
+    *
+    * @param username the unique username
+    * @param passwordHash the encoded password hash
+    * @param name the customer's first name
+    * @param surname the customer's last name
+    * @param email the unique email address
+    * @throws SQLException if the account cannot be saved
+    */
     public void createUser(String username, String passwordHash,
                            String name, String surname, String email)
             throws SQLException {
@@ -21,7 +36,26 @@ public class UserRepository {
             statement.executeUpdate();
         }
     }
+
+    /**
+     * Holds the account details used during login and menu selection.
+     * @param userId database ID of the user
+     * @param username account username
+     * @param passwordHash encoded password hash used for verification
+     * @param role account role used to select a menu
+     * @param name first name displayed after login
+     * @param surname last name displayed after login
+     */
+
     public record LoginUser(int userId, String username, String passwordHash, String role,String name, String surname) {}
+
+    /**
+     * Looks up the account details needed to verify a login and select a role menu.
+     *
+     * @param username the username entered at login
+     * @return the matching account, or {@code null} if the username does not exist
+     * @throws SQLException if the lookup fails
+     */
 
     public LoginUser findLoginUser(String username) throws SQLException {
         String sql = "SELECT user_id, username, password_hash, role, name, surname "
@@ -47,6 +81,18 @@ public class UserRepository {
             }
         }
     }
+
+    /**
+     * Updates one profile field and records its previous value in the same transaction.
+     *
+     * @param userId the ID of the signed-in user
+     * @param field the profile field to update
+     * @param input the new value entered by the user
+     * @return {@code true} if the value changed, or {@code false} if it was already current
+     * @throws IllegalArgumentException if the new value is invalid
+     * @throws SQLException if the database operation fails
+     */
+
     public boolean changeAccountField(int userId, AccountField field, String input)
         throws SQLException {
     String newName = input.strip();
@@ -108,6 +154,17 @@ public class UserRepository {
             }
         }
     }
+
+    /**
+     * Restores the previous value from the latest change that has not been undone
+     * for the specified account and field.
+     *
+     * @param userId the ID of the signed-in user
+     * @param field the profile field to restore
+     * @return {@code true} if a value was restored, or {@code false} if no change was found
+     * @throws SQLException if the database operation fails
+     */
+
     public boolean undoLastAccountChange(int userId, AccountField field) throws SQLException {
         String lockSql = "SELECT user_id FROM users WHERE user_id = ? FOR UPDATE";
         String findSql = """
@@ -167,6 +224,11 @@ public class UserRepository {
             }
         }
     }
+
+    /**
+     * Lists the profile fields available for editing and undo.
+     */
+
     public enum AccountField {
         FIRST_NAME("name", "First name", 50),
         LAST_NAME("surname", "Last name", 50),

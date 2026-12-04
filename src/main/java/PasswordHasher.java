@@ -5,12 +5,23 @@ import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
+	/** Creates password hashes and verifies passwords during login. */
+
 public class PasswordHasher {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int ITERATIONS = 600_000;
     private static final int DEMO_ITERATIONS = 65_536;
     private static final int SALT_BYTES = 16;
     private static final int HASH_BITS = 256;
+
+
+       /**
+     * Creates an encoded PBKDF2 hash with a fresh random salt.
+     *
+     * @param password password to hash
+     * @return encoded iteration count, salt, and hash
+     * @throws GeneralSecurityException if the hash cannot be derived
+     */
 
     public static String hash(char[] password) throws GeneralSecurityException {
         byte[] salt = new byte[SALT_BYTES];
@@ -21,6 +32,14 @@ public class PasswordHasher {
         return ITERATIONS + "$" + encoder.encodeToString(salt)
                 + "$" + encoder.encodeToString(hash);
     }
+
+    /**
+     * Checks a password against a stored registration or demo account hash.
+     * @param password password supplied at login
+     * @param storedHash encoded hash from the database
+     * @return true if the password matches the stored hash
+     * @throws GeneralSecurityException if the hash cannot be derived
+     */
 
     public static boolean matches(char[] password, String storedHash)
             throws GeneralSecurityException {
@@ -57,6 +76,15 @@ public class PasswordHasher {
         byte[] actualHash = deriveHash(password, salt, iterations);
         return MessageDigest.isEqual(expectedHash, actualHash);
     }
+
+    /**
+     * Derives the hash bytes using PBKDF2 with HMAC-SHA256.
+     * @param password password to hash
+     * @param salt salt used for the derivation
+     * @param iterations number of PBKDF2 iterations
+     * @return derived hash bytes
+     * @throws GeneralSecurityException if the derivation fails
+     */
 
     private static byte[] deriveHash(char[] password, byte[] salt, int iterations)
             throws GeneralSecurityException {
