@@ -178,6 +178,7 @@ private static void register(Console console, UserRepository users) {
         System.out.println("4. Remove product from cart");
         System.out.println("5. Checkout (Cash on Delivery)");
         System.out.println("6. Order history");
+        System.out.println("7. Claim order reward");
         System.out.println("0. " + exitLabel);
 
         String choice = console.readLine("Choose an option: ");
@@ -192,6 +193,7 @@ private static void register(Console console, UserRepository users) {
         case "4" -> removeProductFromCart(console, userId);
         case "5" -> checkout(console, userId);
         case "6" -> showOrderHistory(userId);
+        case "7" -> claimOrderReward(console, userId);
         default -> System.out.println("Invalid option.");
         }
         }
@@ -413,29 +415,42 @@ private static void addProductToCart(Console console, int userId) {
      * @param console terminal used to read the confirmation
      * @param userId ID of the signed-in buyer
      */
-    private static void checkout(Console console, int userId) {
-        String couponCode = console.readLine("Coupon code (Enter for no coupon): ");
-        if (couponCode == null) {
-            return;
+        /**
+     * Shows the total and asks for confirmation before placing an order.
+     *
+     * @param console terminal used to read the coupon and confirmation
+     * @param userId ID of the signed-in buyer
+     */
+        private static void checkout(Console console, int userId) {
+            String couponCode = console.readLine("Coupon code (Enter for no coupon): ");
+            if (couponCode == null) {
+                return;
+            }
+    
+            CheckoutService service = new CheckoutService();
+            try {
+                CheckoutService.CheckoutQuote quote = service.preview(userId, couponCode);
+    
+                System.out.printf("Subtotal: %.2f TL%n", quote.totals().subtotal());
+                System.out.printf("VAT: %.2f TL%n", quote.totals().vat());
+                System.out.printf("Shipping: %.2f TL%n", quote.totals().shipping());
+                System.out.printf("Discount: %.2f TL%n", quote.discount());
+                System.out.printf("Total to pay: %.2f TL%n", quote.total());
+    
+                String answer = console.readLine("Place order with Cash on Delivery? (y/N): ");
+                if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
+                    System.out.println("Checkout cancelled.");
+                    return;
+                }
+    
+                int orderId = service.checkout(userId, couponCode, quote.total());
+                System.out.printf("Order #%d completed. Payment method: Cash on Delivery.%n", orderId);
+            } catch (IllegalStateException exception) {
+                System.out.println(RED + exception.getMessage() + RESET);
+            } catch (SQLException exception) {
+                System.out.println(RED + "Checkout failed. Please try again." + RESET);
+            }
         }
-        String answer = console.readLine("Place order with Cash on Delivery? (y/N): ");
-        if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
-            System.out.println("Checkout cancelled.");
-            return;
-        }
-
-        try {
-            int orderId = new CheckoutService().checkout(userId,couponCode);
-            System.out.printf("Order #%d completed. Payment method: Cash on Delivery.%n", orderId);
-        } catch (IllegalStateException exception) {
-            System.out.println(RED + exception.getMessage() + RESET);
-        } catch (SQLException exception) {
-            System.out.println(RED + "Checkout failed. Please try again." + RESET);
-    System.err.printf("SQLState: %s | Error code: %d | Message: %s%n",
-            exception.getSQLState(), exception.getErrorCode(), exception.getMessage());
-            
-        }
-    }
         /**
      * Displays the signed-in buyer's recorded orders.
      *
@@ -458,6 +473,35 @@ private static void addProductToCart(Console console, int userId) {
                 System.out.println(RED + "Could not load your order history." + RESET);
             }
         }
+            /**
+     * Reads an order ID and displays the reward coupon.
+     *
+     * @param console terminal used to read the order ID
+     * @param userId ID of the signed-in buyer
+     */
+    private static void claimOrderReward(Console console, int userId) {
+        String input = console.readLine("Order ID from Order History (Enter to cancel): ");
+        if (input == null || input.isBlank()) {
+            return;
+        }
+
+        try {
+            int orderId = Integer.parseInt(input.strip());
+            if (orderId <= 0) {
+                System.out.println("Enter a positive order ID.");
+                return;
+            }
+
+            String code = new CheckoutService().claimOrderReward(userId, orderId);
+            System.out.printf("You earned a 50.00 TL coupon: %s%n", code);
+        } catch (NumberFormatException exception) {
+            System.out.println("Enter a whole number for the order ID.");
+        } catch (IllegalStateException exception) {
+            System.out.println(RED + exception.getMessage() + RESET);
+        } catch (SQLException exception) {
+            System.out.println(RED + "Could not claim the reward. Please try again." + RESET);
+        }
+    }
     } 
 
         
