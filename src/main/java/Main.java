@@ -41,44 +41,81 @@ public class Main {
             }
         }
     }
-
     /**
-     * Reads registration details and creates a customer account.
-     * @param console terminal used to read input
-     * @param users repository used to save the account
-     */
+ * Validates registration details and creates a customer account.
+ *
+ * @param console terminal used to read input
+ * @param users repository used to check and save the account
+ */
+private static void register(Console console, UserRepository users) {
+    char[] password = null;
 
-    private static void register(Console console, UserRepository users) {
+    try {
         String username = console.readLine("Username: ");
-        String name = console.readLine("First name: ");
-        String surname = console.readLine("Last name: ");
-        String email = console.readLine("Email: ");
-        char[] password = console.readPassword("Account password: ");
-
-        if (password == null) {
+        if (username == null) {
+            return;
+        }
+        username = username.strip();
+        if (username.isEmpty() || username.codePointCount(0, username.length()) > 30) {
+            System.out.println(RED + "Username must contain 1 to 30 characters." + RESET);
+            return;
+        }
+        if (users.findLoginUser(username) != null) {
+            System.out.println(RED + "Username is already in use." + RESET);
             return;
         }
 
-        try {
-            if (username == null || name == null || surname == null || email == null
-                    || username.isBlank() || name.isBlank() || surname.isBlank()
-                    || email.isBlank() || password.length == 0) {
-                System.out.println("All fields are required.");
-                return;
-            }
+        String name = console.readLine("First name: ");
+        String surname = console.readLine("Last name: ");
+        if (name == null || surname == null) {
+            return;
+        }
+        name = name.strip();
+        surname = surname.strip();
+        if (name.isEmpty() || surname.isEmpty()
+                || name.codePointCount(0, name.length()) > 50
+                || surname.codePointCount(0, surname.length()) > 50) {
+            System.out.println(RED + "First and last names must each contain 1 to 50 characters." + RESET);
+            return;
+        }
 
-            String passwordHash = PasswordHasher.hash(password);
-            users.createUser(username.strip(), passwordHash, name.strip(),
-                    surname.strip(), email.strip());
-            System.out.println(GREEN + "Registration successful." + RESET);
-        } catch (GeneralSecurityException exception) {
-            System.out.println("Could not process the account password.");
-        } catch (SQLException exception) {
-            System.out.println("Registration failed: " + exception.getMessage());
-        } finally {
+        String email = console.readLine("Email: ");
+        if (email == null) {
+            return;
+        }
+        email = email.strip();
+        if (email.length() > 100
+                || !email.matches("[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+")) {
+            System.out.println(RED + "Enter an email like name@example.com (up to 100 characters)." + RESET);
+            return;
+        }
+
+        password = console.readPassword("Account password: ");
+        if (password == null) {
+            return;
+        }
+        if (password.length == 0) {
+            System.out.println(RED + "Password cannot be empty." + RESET);
+            return;
+        }
+
+        users.createUser(username, PasswordHasher.hash(password), name, surname, email);
+        System.out.println(GREEN + "Registration successful." + RESET);
+    } catch (SQLException exception) {
+        if (exception.getErrorCode() == 1062) {
+            System.out.println(RED + "Username or email is already in use." + RESET);
+        } else {
+            System.out.println(RED + "Registration failed. Please try again." + RESET);
+        }
+    } catch (GeneralSecurityException exception) {
+        System.out.println(RED + "Could not process the account password." + RESET);
+    } finally {
+        if (password != null) {
             Arrays.fill(password, '\0');
         }
     }
+}
+    
 
     /**
      * Verifies the supplied credentials and opens the menu for the user's role.
