@@ -19,6 +19,6 @@ public class CatalogTest {
         Scanner input = new Scanner(System.in);
         ProductCatalogMenu menu = new ProductCatalogMenu(input);
         menu.show();
-        System.out.println("Görüşmek üzere!");
+        System.out.println("Goodbye!");
     }
 }
