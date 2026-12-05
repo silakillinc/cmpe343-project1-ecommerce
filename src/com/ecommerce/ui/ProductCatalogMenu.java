@@ -32,7 +32,6 @@ public class ProductCatalogMenu {
      *
      * @param input the Scanner that reads the keyboard
      */
-    
     public ProductCatalogMenu(Scanner input) {
         this.input = input;
         this.productDAO = new ProductDAO();
@@ -45,12 +44,12 @@ public class ProductCatalogMenu {
         int choice = -1;
         while (choice != 0) {
             System.out.println();
-            System.out.println(CYAN + "===== ÜRÜN KATALOĞU =====" + RESET);
-            System.out.println("1) Tüm ürünleri listele");
-            System.out.println("2) İsimle ara");
-            System.out.println("3) Kategoriye göre listele");
-            System.out.println("0) Geri");
-            choice = readInt("Seçiminiz: ", 0, 3);
+            System.out.println(CYAN + "===== PRODUCT CATALOG =====" + RESET);
+            System.out.println("1) List all products");
+            System.out.println("2) Search by name");
+            System.out.println("3) List by category");
+            System.out.println("0) Back");
+            choice = readInt("Your choice: ", 0, 3);
 
             try {
                 switch (choice) {
@@ -67,8 +66,8 @@ public class ProductCatalogMenu {
                         break;
                 }
             } catch (SQLException e) {
-                System.out.println(RED + "Veritabanı hatası: " + e.getMessage() + RESET);
-                System.out.println(RED + "MySQL sunucusunun çalıştığından emin olun." + RESET);
+                System.out.println(RED + "Database error: " + e.getMessage() + RESET);
+                System.out.println(RED + "Please make sure the MySQL server is running." + RESET);
             }
         }
     }
@@ -93,10 +92,10 @@ public class ProductCatalogMenu {
     private void searchProducts() throws SQLException {
         String keyword = "";
         while (keyword.isEmpty()) {
-            System.out.print("Aranacak kelime: ");
+            System.out.print("Search word: ");
             keyword = input.nextLine().trim();
             if (keyword.isEmpty()) {
-                System.out.println(RED + "Boş arama yapılamaz, tekrar deneyin." + RESET);
+                System.out.println(RED + "Search word cannot be empty, please try again." + RESET);
             }
         }
 
@@ -105,7 +104,7 @@ public class ProductCatalogMenu {
         List<Product> products = productDAO.searchByName(keyword, sortChoice, ascending);
 
         if (products.isEmpty()) {
-            System.out.println(YELLOW + "\"" + keyword + "\" ile eşleşen ürün yok." + RESET);
+            System.out.println(YELLOW + "No product matches \"" + keyword + "\"." + RESET);
         } else {
             printProducts(products);
         }
@@ -120,7 +119,7 @@ public class ProductCatalogMenu {
         System.out.println("1) Home and Furniture");
         System.out.println("2) Stationery and Office");
         System.out.println("3) Electronics");
-        int categoryId = readInt("Kategori: ", 1, 3);
+        int categoryId = readInt("Category: ", 1, 3);
 
         int sortChoice = askSortField();
         boolean ascending = askAscending();
@@ -134,8 +133,8 @@ public class ProductCatalogMenu {
      * @return 1 = name, 2 = price, 3 = rating, 4 = stock
      */
     private int askSortField() {
-        System.out.println("Sırala: 1) İsim  2) Fiyat  3) Puan  4) Stok");
-        return readInt("Seçiminiz: ", 1, 4);
+        System.out.println("Sort by: 1) Name  2) Price  3) Rating  4) Stock");
+        return readInt("Your choice: ", 1, 4);
     }
 
     /**
@@ -144,8 +143,8 @@ public class ProductCatalogMenu {
      * @return true for ascending, false for descending
      */
     private boolean askAscending() {
-        System.out.println("Yön: 1) Artan  2) Azalan");
-        int direction = readInt("Seçiminiz: ", 1, 2);
+        System.out.println("Order: 1) Ascending  2) Descending");
+        int direction = readInt("Your choice: ", 1, 2);
         return direction == 1;
     }
 
@@ -157,13 +156,13 @@ public class ProductCatalogMenu {
     public void printProducts(List<Product> products) {
         System.out.println(LINE);
         System.out.printf(CYAN + "%-4s %-26s %-22s %11s %5s %6s %-12s %-5s %-15s%n" + RESET,
-                "ID", "Ürün", "Kategori", "Fiyat (TL)", "KDV%", "Stok", "Durum", "Puan", "Satıcı");
+                "ID", "Product", "Category", "Price (TL)", "VAT%", "Stock", "Condition", "Rate", "Seller");
         System.out.println(LINE);
 
         for (Product p : products) {
-            String condition = "Yeni";
+            String condition = "New";
             if (p.getCondition().equals("SECOND_HAND")) {
-                condition = "İkinci el";
+                condition = "Second-hand";
             }
 
             String rating = "-";
@@ -178,7 +177,7 @@ public class ProductCatalogMenu {
         }
 
         System.out.println(LINE);
-        System.out.println(products.size() + " ürün listelendi. (Fiyatlara KDV dahil değildir.)");
+        System.out.println(products.size() + " product(s) listed. (Prices do not include VAT.)");
     }
 
     /**
@@ -200,10 +199,9 @@ public class ProductCatalogMenu {
                 if (number >= min && number <= max) {
                     return number;
                 }
-                System.out.println(RED + "Lütfen " + min + " ile " + max
-                        + " arasında bir sayı girin." + RESET);
+                System.out.println(RED + "Please enter a number between " + min + " and " + max + "." + RESET);
             } catch (NumberFormatException e) {
-                System.out.println(RED + "\"" + text + "\" bir sayı değil, tekrar deneyin." + RESET);
+                System.out.println(RED + "\"" + text + "\" is not a number, please try again." + RESET);
             }
         }
     }

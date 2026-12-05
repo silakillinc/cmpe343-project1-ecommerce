@@ -44,13 +44,13 @@ public class SellerProductMenu {
         int choice = -1;
         while (choice != 0) {
             System.out.println();
-            System.out.println(CYAN + "===== ÜRÜNLERİM (SATICI) =====" + RESET);
-            System.out.println("1) Ürünlerimi listele");
-            System.out.println("2) Yeni ürün ekle");
-            System.out.println("3) Ürün güncelle");
-            System.out.println("4) Ürün sil");
-            System.out.println("0) Geri");
-            choice = readInt("Seçiminiz: ", 0, 4);
+            System.out.println(CYAN + "===== MY PRODUCTS (SELLER) =====" + RESET);
+            System.out.println("1) List my products");
+            System.out.println("2) Add a new product");
+            System.out.println("3) Update a product");
+            System.out.println("4) Delete a product");
+            System.out.println("0) Back");
+            choice = readInt("Your choice: ", 0, 4);
 
             try {
                 switch (choice) {
@@ -70,7 +70,7 @@ public class SellerProductMenu {
                         break;
                 }
             } catch (SQLException e) {
-                System.out.println(RED + "Veritabanı hatası: " + e.getMessage() + RESET);
+                System.out.println(RED + "Database error: " + e.getMessage() + RESET);
             }
         }
     }
@@ -83,7 +83,7 @@ public class SellerProductMenu {
     private void listMyProducts() throws SQLException {
         List<Product> products = productDAO.getProductsBySeller(sellerId);
         if (products.isEmpty()) {
-            System.out.println("Henüz ürününüz yok.");
+            System.out.println("You have no products yet.");
         } else {
             catalogMenu.printProducts(products);
         }
@@ -95,15 +95,15 @@ public class SellerProductMenu {
      * @throws SQLException if the database cannot be reached
      */
     private void addProduct() throws SQLException {
-        System.out.println(CYAN + "--- Yeni ürün ---" + RESET);
+        System.out.println(CYAN + "--- New product ---" + RESET);
         Product product = new Product();
         product.setSellerId(sellerId);
         askProductDetails(product);
 
         if (productDAO.addProduct(product)) {
-            System.out.println(GREEN + "Ürün eklendi: " + product.getName() + RESET);
+            System.out.println(GREEN + "Product added: " + product.getName() + RESET);
         } else {
-            System.out.println(RED + "Ürün eklenemedi." + RESET);
+            System.out.println(RED + "Product could not be added." + RESET);
         }
     }
 
@@ -114,28 +114,28 @@ public class SellerProductMenu {
      */
     private void updateProduct() throws SQLException {
         listMyProducts();
-        int productId = readInt("Güncellenecek ürünün ID'si (iptal için 0): ", 0, Integer.MAX_VALUE);
+        int productId = readInt("ID of the product to update (0 to cancel): ", 0, Integer.MAX_VALUE);
         if (productId == 0) {
             return;
         }
 
         Product product = productDAO.getProductById(productId);
         if (product == null) {
-            System.out.println(RED + "Bu ID ile bir ürün bulunamadı." + RESET);
+            System.out.println(RED + "No product found with this ID." + RESET);
             return;
         }
         if (!product.isOwnedBy(sellerId)) {
-            System.out.println(RED + "Bu ürün size ait değil, sadece kendi ürünlerinizi güncelleyebilirsiniz." + RESET);
+            System.out.println(RED + "This product is not yours. You can only update your own products." + RESET);
             return;
         }
 
-        System.out.println("Şu anki değerler köşeli parantez içinde. Aynı kalsın istiyorsanız Enter'a basın.");
+        System.out.println("Current values are shown in brackets. Press Enter to keep a value.");
         askProductDetails(product);
 
         if (productDAO.updateProduct(product, sellerId)) {
-            System.out.println(GREEN + "Ürün güncellendi." + RESET);
+            System.out.println(GREEN + "Product updated." + RESET);
         } else {
-            System.out.println(RED + "Ürün güncellenemedi." + RESET);
+            System.out.println(RED + "Product could not be updated." + RESET);
         }
     }
 
@@ -146,32 +146,32 @@ public class SellerProductMenu {
      */
     private void deleteProduct() throws SQLException {
         listMyProducts();
-        int productId = readInt("Silinecek ürünün ID'si (iptal için 0): ", 0, Integer.MAX_VALUE);
+        int productId = readInt("ID of the product to delete (0 to cancel): ", 0, Integer.MAX_VALUE);
         if (productId == 0) {
             return;
         }
 
         Product product = productDAO.getProductById(productId);
         if (product == null) {
-            System.out.println(RED + "Bu ID ile bir ürün bulunamadı." + RESET);
+            System.out.println(RED + "No product found with this ID." + RESET);
             return;
         }
         if (!product.isOwnedBy(sellerId)) {
-            System.out.println(RED + "Bu ürün size ait değil, sadece kendi ürünlerinizi silebilirsiniz." + RESET);
+            System.out.println(RED + "This product is not yours. You can only delete your own products." + RESET);
             return;
         }
 
-        System.out.print("\"" + product.getName() + "\" silinsin mi? (E/H): ");
+        System.out.print("Delete \"" + product.getName() + "\"? (Y/N): ");
         String answer = input.nextLine().trim();
-        if (!answer.equalsIgnoreCase("E")) {
-            System.out.println("Silme iptal edildi.");
+        if (!answer.equalsIgnoreCase("Y")) {
+            System.out.println("Delete cancelled.");
             return;
         }
 
         if (productDAO.deleteProduct(productId, sellerId)) {
-            System.out.println(GREEN + "Ürün silindi." + RESET);
+            System.out.println(GREEN + "Product deleted." + RESET);
         } else {
-            System.out.println(RED + "Ürün silinemedi." + RESET);
+            System.out.println(RED + "Product could not be deleted." + RESET);
         }
     }
 
@@ -188,7 +188,7 @@ public class SellerProductMenu {
 
         // name
         while (true) {
-            String text = readText("Ürün adı", product.getName(), isUpdate);
+            String text = readText("Product name", product.getName(), isUpdate);
             try {
                 product.setName(text);
                 break;
@@ -199,7 +199,7 @@ public class SellerProductMenu {
 
         // description
         while (true) {
-            String text = readText("Açıklama", product.getDescription(), isUpdate);
+            String text = readText("Description", product.getDescription(), isUpdate);
             try {
                 product.setDescription(text);
                 break;
@@ -209,14 +209,14 @@ public class SellerProductMenu {
         }
 
         // category
-        System.out.println("Kategoriler: 1) Home and Furniture  2) Stationery and Office  3) Electronics");
+        System.out.println("Categories: 1) Home and Furniture  2) Stationery and Office  3) Electronics");
         while (true) {
-            String text = readText("Kategori (1-3)", "" + product.getCategoryId(), isUpdate);
+            String text = readText("Category (1-3)", "" + product.getCategoryId(), isUpdate);
             try {
                 product.setCategoryId(Integer.parseInt(text));
                 break;
             } catch (NumberFormatException e) {
-                System.out.println(RED + "Lütfen 1, 2 veya 3 girin." + RESET);
+                System.out.println(RED + "Please enter 1, 2 or 3." + RESET);
             } catch (IllegalArgumentException e) {
                 System.out.println(RED + e.getMessage() + RESET);
             }
@@ -224,12 +224,12 @@ public class SellerProductMenu {
 
         // price
         while (true) {
-            String text = readText("Fiyat, KDV hariç (örn. 149.90)", "" + product.getPrice(), isUpdate);
+            String text = readText("Price without VAT (e.g. 149.90)", "" + product.getPrice(), isUpdate);
             try {
                 product.setPrice(Double.parseDouble(text.replace(',', '.')));
                 break;
             } catch (NumberFormatException e) {
-                System.out.println(RED + "Fiyat bir sayı olmalı, örn. 149.90" + RESET);
+                System.out.println(RED + "Price must be a number, e.g. 149.90" + RESET);
             } catch (IllegalArgumentException e) {
                 System.out.println(RED + e.getMessage() + RESET);
             }
@@ -237,12 +237,12 @@ public class SellerProductMenu {
 
         // VAT
         while (true) {
-            String text = readText("KDV oranı % (örn. 20)", "" + product.getVatRate(), isUpdate);
+            String text = readText("VAT rate % (e.g. 20)", "" + product.getVatRate(), isUpdate);
             try {
                 product.setVatRate(Double.parseDouble(text.replace(',', '.')));
                 break;
             } catch (NumberFormatException e) {
-                System.out.println(RED + "KDV oranı bir sayı olmalı, örn. 20" + RESET);
+                System.out.println(RED + "VAT rate must be a number, e.g. 20" + RESET);
             } catch (IllegalArgumentException e) {
                 System.out.println(RED + e.getMessage() + RESET);
             }
@@ -250,12 +250,12 @@ public class SellerProductMenu {
 
         // stock
         while (true) {
-            String text = readText("Stok adedi", "" + product.getStockQuantity(), isUpdate);
+            String text = readText("Stock quantity", "" + product.getStockQuantity(), isUpdate);
             try {
                 product.setStockQuantity(Integer.parseInt(text));
                 break;
             } catch (NumberFormatException e) {
-                System.out.println(RED + "Stok adedi tam sayı olmalı, örn. 10" + RESET);
+                System.out.println(RED + "Stock quantity must be a whole number, e.g. 10" + RESET);
             } catch (IllegalArgumentException e) {
                 System.out.println(RED + e.getMessage() + RESET);
             }
@@ -266,9 +266,9 @@ public class SellerProductMenu {
         if ("SECOND_HAND".equals(product.getCondition())) {
             current = "2";
         }
-        System.out.println("Durum: 1) Yeni  2) İkinci el");
+        System.out.println("Condition: 1) New  2) Second-hand");
         while (true) {
-            String text = readText("Durum (1-2)", current, isUpdate);
+            String text = readText("Condition (1-2)", current, isUpdate);
             if (text.equals("1")) {
                 product.setCondition("NEW");
                 break;
@@ -276,7 +276,7 @@ public class SellerProductMenu {
                 product.setCondition("SECOND_HAND");
                 break;
             }
-            System.out.println(RED + "Lütfen 1 veya 2 girin." + RESET);
+            System.out.println(RED + "Please enter 1 or 2." + RESET);
         }
     }
 
@@ -319,10 +319,9 @@ public class SellerProductMenu {
                 if (number >= min && number <= max) {
                     return number;
                 }
-                System.out.println(RED + "Lütfen " + min + " ile " + max
-                        + " arasında bir sayı girin." + RESET);
+                System.out.println(RED + "Please enter a number between " + min + " and " + max + "." + RESET);
             } catch (NumberFormatException e) {
-                System.out.println(RED + "\"" + text + "\" bir sayı değil, tekrar deneyin." + RESET);
+                System.out.println(RED + "\"" + text + "\" is not a number, please try again." + RESET);
             }
         }
     }
