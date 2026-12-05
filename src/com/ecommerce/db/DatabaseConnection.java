@@ -7,7 +7,7 @@ import java.sql.SQLException;
 /**
  * Opens connections to the project's MySQL database.
  * The address, user name and password are kept in one place,
- * so other classes only call getConnection().
+ * so other classes only call {@link #getConnection()}.
  */
 public class DatabaseConnection {
 
@@ -18,17 +18,20 @@ public class DatabaseConnection {
     /** Database user name given by the course. */
     private static final String USER = "myuser";
 
-    /** Database password given by the course. */
-    private static final String PASSWORD = "1234";
-
     /**
      * Opens a new connection to the database.
+     * The password is read from the ECOMMERCE_DB_PASSWORD environment variable,
+     * so it is not written in the code. If the variable is not set,
+     * the course's default password is used.
      *
      * @return an open connection
      * @throws SQLException if MySQL is not running or the password is wrong
      */
-    
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(DATABASE_URL, USER, PASSWORD);
+        String password = System.getenv("ECOMMERCE_DB_PASSWORD");
+        if (password == null) {
+            password = "1234";
+        }
+        return DriverManager.getConnection(DATABASE_URL, USER, password);
     }
 }
