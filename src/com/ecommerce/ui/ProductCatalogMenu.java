@@ -27,14 +27,28 @@ public class ProductCatalogMenu {
     private Scanner input;
     private ProductDAO productDAO;
 
+    /** The cart to add products to; null means the user cannot add to a cart. */
+    private CartHandler cartHandler;
+
     /**
-     * Creates the menu.
+     * Creates the menu without a cart (for example for sellers and admins).
      *
      * @param input the Scanner that reads the keyboard
      */
     public ProductCatalogMenu(Scanner input) {
+        this(input, null);
+    }
+
+    /**
+     * Creates the menu with a cart, so a customer can add products after a list.
+     *
+     * @param input       the Scanner that reads the keyboard
+     * @param cartHandler the cart that receives the chosen product and quantity
+     */
+    public ProductCatalogMenu(Scanner input, CartHandler cartHandler) {
         this.input = input;
         this.productDAO = new ProductDAO();
+        this.cartHandler = cartHandler;
     }
 
     /**
@@ -82,6 +96,7 @@ public class ProductCatalogMenu {
         boolean ascending = askAscending();
         List<Product> products = productDAO.getAllProducts(sortChoice, ascending);
         printProducts(products);
+        askAddToCart(products);
     }
 
     /**
@@ -107,6 +122,7 @@ public class ProductCatalogMenu {
             System.out.println(YELLOW + "No product matches \"" + keyword + "\"." + RESET);
         } else {
             printProducts(products);
+            askAddToCart(products);
         }
     }
 
@@ -125,6 +141,51 @@ public class ProductCatalogMenu {
         boolean ascending = askAscending();
         List<Product> products = productDAO.getProductsByCategory(categoryId, sortChoice, ascending);
         printProducts(products);
+        askAddToCart(products);
+    }
+
+    /**
+     * Lets the customer pick a product from the list just shown
+     * and enter a quantity, then sends them to the cart.
+     * Does nothing if there is no cart or the list is empty.
+     *
+     * @param products the products that were just printed
+     * @throws SQLException if the cart cannot reach the database
+     */
+    private void askAddToCart(List<Product> products) throws SQLException {
+        if (cartHandler == null || products.isEmpty()) {
+            return;
+        }
+
+        while (true) {
+            int productId = readInt("Enter product ID to add to cart (0 to skip): ", 0, Integer.MAX_VALUE);
+            if (productId == 0) {
+                return;
+            }
+
+            // look for the product in the list that was shown
+            Product chosen = null;
+            for (Product p : products) {
+                if (p.getProductId() == productId) {
+                    chosen = p;
+                }
+            }
+
+            if (chosen == null) {
+                System.out.println(RED + "Product " + productId + " is not in the list above." + RESET);
+            } else if (chosen.getStockQuantity() == 0) {
+                System.out.println(RED + chosen.getName() + " is out of stock." + RESET);
+            } else {
+                int quantity = readInt("Quantity (1-" + chosen.getStockQuantity() + "): ",
+                        1, chosen.getStockQuantity());
+                if (cartHandler.addToCart(productId, quantity)) {
+                    System.out.println(GREEN + quantity + " x " + chosen.getName() + " added to your cart." + RESET);
+                } else {
+                    System.out.println(RED + "The product could not be added to your cart." + RESET);
+                }
+                return;
+            }
+        }
     }
 
     /**
