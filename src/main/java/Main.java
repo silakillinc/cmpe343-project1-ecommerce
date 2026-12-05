@@ -394,46 +394,6 @@ private static void showCatalog(Console console, int userId) {
 }
 
     /**
-     * Reads a product ID and quantity, then adds the units to the user's cart.
-     *
-     * @param console terminal used to read the product ID and quantity
-     * @param userId ID of the signed-in user
-     */
-        private static void addProductToCart(Console console, int userId) {
-            String input = console.readLine("Product ID (Enter to cancel): ");
-            if (input == null || input.isBlank()) {
-                return;
-            }
-    
-            try {
-                int productId = Integer.parseInt(input.strip());
-                if (productId <= 0) {
-                    System.out.println("Enter a positive product ID.");
-                    return;
-                }
-    
-                String quantityInput = console.readLine("Quantity to add (Enter to cancel): ");
-                if (quantityInput == null || quantityInput.isBlank()) {
-                    return;
-                }
-    
-                int quantity = Integer.parseInt(quantityInput.strip());
-                if (quantity <= 0) {
-                    System.out.println("Enter a quantity greater than zero.");
-                    return;
-                }
-    
-                new ShoppingCartRepository().addProduct(userId, productId, quantity);
-                System.out.printf("Added %d unit(s) to your cart.%n", quantity);
-            } catch (NumberFormatException exception) {
-                System.out.println("Enter a whole number for the product ID and quantity.");
-            } catch (IllegalStateException exception) {
-                System.out.println(RED + exception.getMessage() + RESET);
-            } catch (SQLException exception) {
-                System.out.println("Could not add the product to your cart.");
-            }
-        }
-    /**
      * Displays the cart and its estimated total before any coupon discount.
      *
      * @param userId ID of the signed-in user
