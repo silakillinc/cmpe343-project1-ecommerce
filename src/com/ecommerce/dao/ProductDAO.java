@@ -109,6 +109,144 @@ public class ProductDAO {
         }
     }
 
+        /**
+     * Lists the products of one seller (deleted products are not shown).
+     *
+     * @param sellerId id of the logged-in seller
+     * @return the seller's active products, sorted by id
+     * @throws SQLException if the database cannot be reached
+     */
+        public List<Product> getProductsBySeller(int sellerId) throws SQLException {
+            String sql = SELECT_PRODUCTS
+                    + "WHERE p.is_active = TRUE AND p.seller_id = ? "
+                    + "GROUP BY p.product_id "
+                    + "ORDER BY p.product_id";
+    
+            Connection connection = DatabaseConnection.getConnection();
+            try {
+                PreparedStatement ps = connection.prepareStatement(sql);
+                ps.setInt(1, sellerId);
+                return readProducts(ps.executeQuery());
+            } finally {
+                connection.close();
+            }
+        }
+    
+        /**
+         * Finds one active product by its id.
+         *
+         * @param productId id of the product
+         * @return the product, or null if there is no active product with that id
+         * @throws SQLException if the database cannot be reached
+         */
+        public Product getProductById(int productId) throws SQLException {
+            String sql = SELECT_PRODUCTS
+                    + "WHERE p.is_active = TRUE AND p.product_id = ? "
+                    + "GROUP BY p.product_id";
+    
+            Connection connection = DatabaseConnection.getConnection();
+            try {
+                PreparedStatement ps = connection.prepareStatement(sql);
+                ps.setInt(1, productId);
+                List<Product> result = readProducts(ps.executeQuery());
+                if (result.isEmpty()) {
+                    return null;
+                }
+                return result.get(0);
+            } finally {
+                connection.close();
+            }
+        }
+    
+        /**
+         * Saves a new product to the database.
+         *
+         * @param product the product to save (its sellerId must be set)
+         * @return true if the product was saved
+         * @throws SQLException if the database cannot be reached
+         */
+        public boolean addProduct(Product product) throws SQLException {
+            String sql = "INSERT INTO products (seller_id, category_id, name, description, "
+                    + "price, vat_rate, stock_quantity, product_condition) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    
+            Connection connection = DatabaseConnection.getConnection();
+            try {
+                PreparedStatement ps = connection.prepareStatement(sql);
+                ps.setInt(1, product.getSellerId());
+                ps.setInt(2, product.getCategoryId());
+                ps.setString(3, product.getName());
+                ps.setString(4, product.getDescription());
+                ps.setDouble(5, product.getPrice());
+                ps.setDouble(6, product.getVatRate());
+                ps.setInt(7, product.getStockQuantity());
+                ps.setString(8, product.getCondition());
+                int changed = ps.executeUpdate();
+                return changed == 1;
+            } finally {
+                connection.close();
+            }
+        }
+    
+        /**
+         * Updates a product. The WHERE part also checks seller_id, so a seller
+         * can never change a product that belongs to someone else.
+         *
+         * @param product  product with the new values
+         * @param sellerId id of the logged-in seller
+         * @return true if a row was updated, false if the product is not the seller's
+         * @throws SQLException if the database cannot be reached
+         */
+        public boolean updateProduct(Product product, int sellerId) throws SQLException {
+            String sql = "UPDATE products SET category_id = ?, name = ?, description = ?, "
+                    + "price = ?, vat_rate = ?, stock_quantity = ?, product_condition = ? "
+                    + "WHERE product_id = ? AND seller_id = ? AND is_active = TRUE";
+    
+            Connection connection = DatabaseConnection.getConnection();
+            try {
+                PreparedStatement ps = connection.prepareStatement(sql);
+                ps.setInt(1, product.getCategoryId());
+                ps.setString(2, product.getName());
+                ps.setString(3, product.getDescription());
+                ps.setDouble(4, product.getPrice());
+                ps.setDouble(5, product.getVatRate());
+                ps.setInt(6, product.getStockQuantity());
+                ps.setString(7, product.getCondition());
+                ps.setInt(8, product.getProductId());
+                ps.setInt(9, sellerId);
+                int changed = ps.executeUpdate();
+                return changed == 1;
+            } finally {
+                connection.close();
+            }
+        }
+    
+        /**
+         * Deletes a product of the seller. The row is not removed, it is only
+         * marked as inactive, so old orders that contain it stay correct.
+         *
+         * @param productId id of the product
+         * @param sellerId  id of the logged-in seller
+         * @return true if the product was deleted, false if it is not the seller's
+         * @throws SQLException if the database cannot be reached
+         */
+        public boolean deleteProduct(int productId, int sellerId) throws SQLException {
+            String sql = "UPDATE products SET is_active = FALSE "
+                    + "WHERE product_id = ? AND seller_id = ? AND is_active = TRUE";
+    
+            Connection connection = DatabaseConnection.getConnection();
+            try {
+                PreparedStatement ps = connection.prepareStatement(sql);
+                ps.setInt(1, productId);
+                ps.setInt(2, sellerId);
+                int changed = ps.executeUpdate();
+                return changed == 1;
+            } finally {
+                connection.close();
+            }
+        }
+    
+
     /**
      * Builds the ORDER BY part of the query.
      * A column name cannot be given with ?, so the user only chooses
@@ -148,7 +286,7 @@ public class ProductDAO {
      * @return list of products
      * @throws SQLException if a column cannot be read
      */
-    
+
     private List<Product> readProducts(ResultSet resultSet) throws SQLException {
         List<Product> products = new ArrayList<>();
         while (resultSet.next()) {
