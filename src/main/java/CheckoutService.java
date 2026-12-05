@@ -10,6 +10,28 @@ import java.util.UUID;
 /** Completes cash-on-delivery orders in a single database transaction. */
 public class CheckoutService {
 
+        /** Lists the coupons available in the reward box game. */
+        public enum BoxReward {
+            FIXED_25("FIXED", "25.00", "25 TL discount"),
+            FIXED_50("FIXED", "50.00", "50 TL discount"),
+            PERCENT_10("PERCENT", "10.00", "10% discount");
+    
+            private final String discountType;
+            private final BigDecimal discountValue;
+            private final String description;
+    
+            BoxReward(String discountType, String discountValue, String description) {
+                this.discountType = discountType;
+                this.discountValue = new BigDecimal(discountValue);
+                this.description = description;
+            }
+    
+            /** @return the reward description shown to the buyer */
+            public String description() {
+                return description;
+            }
+        }
+
     /**
      * Places an order using current prices and stock from MySQL.
      *
@@ -247,11 +269,12 @@ public class CheckoutService {
      *
      * @param userId ID of the signed-in buyer
      * @param orderId ID of the order used to claim the reward
+     * @param reward the reward revealed by the selected box
      * @return the generated coupon code
      * @throws IllegalStateException if the order is ineligible or already claimed
      * @throws SQLException if the reward cannot be recorded
      */
-        public String claimOrderReward(int userId, int orderId) throws SQLException {
+        public String claimOrderReward(int userId, int orderId,BoxReward reward) throws SQLException {
             String findSql = """
                     SELECT coupon_reward_claimed
                     FROM orders
@@ -260,7 +283,7 @@ public class CheckoutService {
                     """;
             String couponSql = """
                     INSERT INTO coupons (user_id, code, discount_type, discount_value)
-                    VALUES (?, ?, 'FIXED', 50.00)
+                    VALUES (?, ?, ?,?)
                     """;
             String claimSql = """
                     UPDATE orders SET coupon_reward_claimed = TRUE
@@ -291,6 +314,8 @@ public class CheckoutService {
                          var claim = connection.prepareStatement(claimSql)) {
                         coupon.setInt(1, userId);
                         coupon.setString(2, code);
+                        coupon.setString(3, reward.discountType);
+                        coupon.setBigDecimal(4, reward.discountValue);
                         coupon.executeUpdate();
     
                         claim.setInt(1, orderId);
