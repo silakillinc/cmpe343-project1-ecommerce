@@ -6,6 +6,7 @@ import com.ecommerce.model.SaleRecord;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
+import java.util.function.Supplier;
 
 /**
  * Shows a seller the sales history of his/her own products
@@ -25,7 +26,7 @@ public class SellerSalesMenu {
     /** Products with less stock than this are shown as a warning. */
     private static final int LOW_STOCK_LIMIT = 5;
 
-    private Scanner input;
+    private final Supplier<String> readLine;
     private SalesDAO salesDAO;
     private int sellerId;
 
@@ -36,7 +37,10 @@ public class SellerSalesMenu {
      * @param sellerId id of the logged-in seller
      */
     public SellerSalesMenu(Scanner input, int sellerId) {
-        this.input = input;
+        this(input::nextLine, sellerId);
+    }
+        public SellerSalesMenu(Supplier<String> readLine, int sellerId) {
+            this.readLine = readLine;
         this.sellerId = sellerId;
         this.salesDAO = new SalesDAO();
     }
@@ -153,7 +157,7 @@ public class SellerSalesMenu {
     private int readInt(String message, int min, int max) {
         while (true) {
             System.out.print(message);
-            String text = input.nextLine().trim();
+            String text = readLine.get().trim();
             try {
                 int number = Integer.parseInt(text);
                 if (number >= min && number <= max) {

@@ -6,6 +6,7 @@ import com.ecommerce.model.Product;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
+import java.util.function.Supplier;
 
 /**
  * Menu for browsing the products: list all, search by name,
@@ -24,29 +25,38 @@ public class ProductCatalogMenu {
     private static final String LINE =
             "------------------------------------------------------------------------------------------------------------";
 
-    private Scanner input;
+    private final Supplier<String> readLine;
     private ProductDAO productDAO;
 
     /** The cart to add products to; null means the user cannot add to a cart. */
     private CartHandler cartHandler;
 
-    /**
-     * Creates the menu without a cart (for example for sellers and admins).
+        /**
+     * Creates a catalog menu for browsing products.
      *
-     * @param input the Scanner that reads the keyboard
+     * @param input scanner used to read keyboard input
      */
     public ProductCatalogMenu(Scanner input) {
         this(input, null);
     }
 
     /**
-     * Creates the menu with a cart, so a customer can add products after a list.
+     * Creates the menu without a cart (for example for sellers and admins).
      *
-     * @param input       the Scanner that reads the keyboard
-     * @param cartHandler the cart that receives the chosen product and quantity
+     * @param input the Scanner that reads the keyboard
      */
     public ProductCatalogMenu(Scanner input, CartHandler cartHandler) {
-        this.input = input;
+        this(input::nextLine, cartHandler);
+    }
+    
+    /**
+     * Creates a catalog menu with the application's line reader.
+     *
+     * @param readLine reads one line of input
+     * @param cartHandler adds the selected product to the cart
+     */
+    public ProductCatalogMenu(Supplier<String> readLine, CartHandler cartHandler) {
+        this.readLine = readLine;
         this.productDAO = new ProductDAO();
         this.cartHandler = cartHandler;
     }
@@ -108,7 +118,7 @@ public class ProductCatalogMenu {
         String keyword = "";
         while (keyword.isEmpty()) {
             System.out.print("Search word: ");
-            keyword = input.nextLine().trim();
+            keyword = readLine.get().trim();
             if (keyword.isEmpty()) {
                 System.out.println(RED + "Search word cannot be empty, please try again." + RESET);
             }
@@ -254,7 +264,7 @@ public class ProductCatalogMenu {
     private int readInt(String message, int min, int max) {
         while (true) {
             System.out.print(message);
-            String text = input.nextLine().trim();
+            String text = readLine.get().trim();
             try {
                 int number = Integer.parseInt(text);
                 if (number >= min && number <= max) {

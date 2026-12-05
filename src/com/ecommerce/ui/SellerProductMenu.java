@@ -6,6 +6,7 @@ import com.ecommerce.model.Product;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
+import java.util.function.Supplier;
 
 /**
  * Menu where a seller manages his/her own products:
@@ -19,7 +20,7 @@ public class SellerProductMenu {
     private static final String GREEN = "\u001B[32m";
     private static final String CYAN = "\u001B[36m";
 
-    private Scanner input;
+    private final Supplier<String> readLine;
     private ProductDAO productDAO;
     private ProductCatalogMenu catalogMenu;
     private int sellerId;
@@ -30,13 +31,17 @@ public class SellerProductMenu {
      * @param input    the Scanner that reads the keyboard
      * @param sellerId id of the logged-in seller
      */
+
     public SellerProductMenu(Scanner input, int sellerId) {
-        this.input = input;
+        this(input::nextLine, sellerId);
+    }
+    
+    public SellerProductMenu(Supplier<String> readLine, int sellerId) {
+        this.readLine = readLine;
         this.sellerId = sellerId;
         this.productDAO = new ProductDAO();
-        this.catalogMenu = new ProductCatalogMenu(input);
+        this.catalogMenu = new ProductCatalogMenu(readLine, null);
     }
-
     /**
      * Shows the menu until the user chooses 0 (back).
      */
@@ -162,7 +167,7 @@ public class SellerProductMenu {
         }
 
         System.out.print("Delete \"" + product.getName() + "\"? (Y/N): ");
-        String answer = input.nextLine().trim();
+        String answer = readLine.get().trim();
         if (!answer.equalsIgnoreCase("Y")) {
             System.out.println("Delete cancelled.");
             return;
@@ -295,7 +300,7 @@ public class SellerProductMenu {
         } else {
             System.out.print(label + ": ");
         }
-        String text = input.nextLine().trim();
+        String text = readLine.get().trim();
         if (isUpdate && text.isEmpty()) {
             return currentValue;
         }
@@ -313,7 +318,7 @@ public class SellerProductMenu {
     private int readInt(String message, int min, int max) {
         while (true) {
             System.out.print(message);
-            String text = input.nextLine().trim();
+            String text = readLine.get().trim();
             try {
                 int number = Integer.parseInt(text);
                 if (number >= min && number <= max) {
