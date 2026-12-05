@@ -496,8 +496,33 @@ private static void register(Console console, UserRepository users) {
                 return;
             }
 
-            String code = new CheckoutService().claimOrderReward(userId, orderId);
-            System.out.printf("You earned a 50.00 TL coupon: %s%n", code);
+            var boxes = new java.util.ArrayList<>(
+                java.util.Arrays.asList(CheckoutService.BoxReward.values()));
+        java.util.Collections.shuffle(boxes);
+        
+        System.out.println("Choose a reward box:  [1]  [2]  [3]");
+        
+        int boxNumber;
+        while (true) {
+            String choice = console.readLine("Box number (1-3, Enter to cancel): ");
+            if (choice == null || choice.isBlank()) {
+                return;
+            }
+        
+            choice = choice.strip();
+            if (choice.equals("1") || choice.equals("2") || choice.equals("3")) {
+                boxNumber = Integer.parseInt(choice);
+                break;
+            }
+        
+            System.out.println("Please enter 1, 2, or 3.");
+        }
+        
+        CheckoutService.BoxReward reward = boxes.get(boxNumber - 1);
+        String code = new CheckoutService().claimOrderReward(userId, orderId, reward);
+        System.out.printf("Box %d revealed %s! Coupon code: %s%n",
+                boxNumber, reward.description(), code);
+                
         } catch (NumberFormatException exception) {
             System.out.println("Enter a whole number for the order ID.");
         } catch (IllegalStateException exception) {
