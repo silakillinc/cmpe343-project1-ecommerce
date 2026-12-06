@@ -151,7 +151,10 @@ private static void register(Console console, UserRepository users) {
                 switch (user.role()) {
                     case "CUSTOMER" -> customerMenu(console, users, user.userId(), fullName, "Logout");
                     case "SELLER" -> roleMenu(console, users, user.userId(), fullName, "Seller");
-                    case "ADMIN" -> roleMenu(console, users, user.userId(), fullName, "Admin");
+                    case "ADMIN" -> {
+                        AdminRatingMenus.showAdmin(console, user.userId(), fullName,
+                                () -> customerMenu(console, users, user.userId(), fullName, "Back"));
+                    }
                     default -> System.out.println("Unknown account role.");
                 }
             } else {
@@ -184,6 +187,8 @@ private static void register(Console console, UserRepository users) {
         System.out.println(CYAN + "5." + RESET + " Checkout (Cash on Delivery)");
         System.out.println(CYAN + "6." + RESET + " Order history");
         System.out.println(CYAN + "7." + RESET + " Claim order reward");
+        System.out.println(CYAN + "8." + RESET + " Apply to become a seller");
+        System.out.println(CYAN + "9." + RESET + " Rate a purchased product");
         System.out.println(CYAN + "0." + RESET + " " + exitLabel);
 
         String choice = console.readLine("Choose an option: ");
@@ -199,6 +204,8 @@ private static void register(Console console, UserRepository users) {
         case "5" -> checkout(console, userId);
         case "6" -> showOrderHistory(userId);
         case "7" -> claimOrderReward(console, userId);
+        case "8" -> AdminRatingMenus.applyForSeller(userId);
+        case "9" -> AdminRatingMenus.rateProduct(console, userId);
         default -> System.out.println("Invalid option.");
         }
         }
