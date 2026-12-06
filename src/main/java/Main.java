@@ -265,71 +265,117 @@ public class Main {
         }
         }
 
+    /** Width of the animation area in characters. */
+    private static final int SCREEN_WIDTH = 64;
+
+    /** Lines of the "E-Shop" logo. */
+    private static final String[] LOGO = {
+        "  _____            ____   _                  ",
+        " | ____|          / ___| | |__    ___   _ __  ",
+        " |  _|    _____   \\___ \\ | '_ \\  / _ \\ | '_ \\ ",
+        " | |___  |_____|   ___) || | | || (_) || |_) |",
+        " |_____|          |____/ |_| |_| \\___/ | .__/ ",
+        "                                       |_|    "
+    };
+
+    /** Lines of the shopping cart picture. */
+    private static final String[] CART = {
+        " ________",
+        "|E-SHOP  |\\__",
+        "|________|___|",
+        "  (o)    (o) "
+    };
+
+    /** Column where the cart stops, so that it stands in the middle. */
+    private static final int CART_MIDDLE = (SCREEN_WIDTH - 14) / 2;
+
     /**
-     * Shows the colorful ASCII logo and a loading bar when the program starts.
+     * Startup animation: a shopping cart drives in from the left,
+     * stops in the middle and the logo appears above it line by line.
      */
     private static void showStartupAnimation() {
-        String[] logo = {
-            "  _____            ____   _                  ",
-            " | ____|          / ___| | |__    ___   _ __  ",
-            " |  _|    _____   \\___ \\ | '_ \\  / _ \\ | '_ \\ ",
-            " | |___  |_____|   ___) || | | || (_) || |_) |",
-            " |_____|          |____/ |_| |_| \\___/ | .__/ ",
-            "                                       |_|    "
-        };
-        String[] colors = {RED, YELLOW, GREEN, CYAN, "\u001B[34m", "\u001B[35m"};
-
-        System.out.println();
-        for (int i = 0; i < logo.length; i++) {
-            System.out.println(colors[i] + logo[i] + RESET);
-            pause(120);
+        for (int x = 0; x <= CART_MIDDLE; x += 2) {
+            drawScene(0, "", "", x);
+            pause(70);
         }
-        System.out.println(CYAN + "      Terminal E-Commerce Application" + RESET);
-        System.out.println();
-        showProgressBar("Loading ");
-    }
-
-    /**
-     * Shows a closing bar and a goodbye box when the program ends.
-     */
-    private static void showShutdownAnimation() {
-        System.out.println();
-        showProgressBar("Closing ");
-        String[] goodbye = {
-            "+--------------------------------------+",
-            "|   Thank you for shopping with us!    |",
-            "|              Goodbye :)              |",
-            "+--------------------------------------+"
-        };
-        for (int i = 0; i < goodbye.length; i++) {
-            System.out.println(YELLOW + goodbye[i] + RESET);
+        for (int lines = 1; lines <= LOGO.length; lines++) {
+            drawScene(lines, "", "", CART_MIDDLE);
             pause(150);
         }
+        drawScene(LOGO.length, "Terminal E-Commerce Application", "Welcome!", CART_MIDDLE);
+        pause(1200);
     }
 
     /**
-     * Draws a bar that fills from 0% to 100%.
-     *
-     * @param label text written before the bar
+     * Shutdown animation: the goodbye message is shown and
+     * the shopping cart drives away to the right.
      */
-    private static void showProgressBar(String label) {
-        int width = 30;
-        for (int step = 0; step <= width; step++) {
-            String bar = "";
-            for (int i = 0; i < width; i++) {
-                if (i < step) {
-                    bar = bar + "#";
-                } else {
-                    bar = bar + " ";
-                }
-            }
-            int percent = step * 100 / width;
-            // \r moves the cursor to the start of the line, so the bar is drawn again on the same line
-            System.out.print("\r" + label + GREEN + "[" + bar + "] " + percent + "%" + RESET);
-            System.out.flush();
-            pause(40);
+    private static void showShutdownAnimation() {
+        for (int x = CART_MIDDLE; x <= SCREEN_WIDTH; x += 2) {
+            drawScene(0, "Thank you for shopping with us!", "See you soon!", x);
+            pause(70);
         }
+        pause(800);
+    }
+
+    /**
+     * Clears the terminal and draws one picture (frame) of the animation.
+     *
+     * @param logoLines how many lines of the logo are shown (0 = none)
+     * @param line1     first text line under the logo (yellow)
+     * @param line2     second text line under the logo (cyan)
+     * @param cartX     column where the left side of the cart is drawn
+     */
+    private static void drawScene(int logoLines, String line1, String line2, int cartX) {
+        String[] colors = {RED, YELLOW, GREEN, CYAN, "\u001B[34m", "\u001B[35m"};
+
+        // \033[H moves the cursor to the top left, \033[2J clears the screen
+        System.out.print("\033[H\033[2J");
         System.out.println();
+
+        int logoStart = (SCREEN_WIDTH - LOGO[0].length()) / 2;
+        for (int i = 0; i < LOGO.length; i++) {
+            if (i < logoLines) {
+                System.out.println(spaces(logoStart) + colors[i] + LOGO[i] + RESET);
+            } else {
+                System.out.println();
+            }
+        }
+
+        System.out.println();
+        System.out.println(spaces((SCREEN_WIDTH - line1.length()) / 2) + YELLOW + line1 + RESET);
+        System.out.println(spaces((SCREEN_WIDTH - line2.length()) / 2) + CYAN + line2 + RESET);
+        System.out.println();
+
+        for (int i = 0; i < CART.length; i++) {
+            String line = spaces(cartX) + CART[i];
+            // cut the part of the cart that is outside the screen
+            if (line.length() > SCREEN_WIDTH) {
+                line = line.substring(0, SCREEN_WIDTH);
+            }
+            System.out.println(YELLOW + line + RESET);
+        }
+
+        String road = "";
+        for (int i = 0; i < SCREEN_WIDTH; i++) {
+            road = road + "=";
+        }
+        System.out.println("\u001B[90m" + road + RESET);
+        System.out.flush();
+    }
+
+    /**
+     * Returns a text made of the given number of spaces.
+     *
+     * @param count how many spaces
+     * @return the spaces (empty text if count is 0 or less)
+     */
+    private static String spaces(int count) {
+        String result = "";
+        for (int i = 0; i < count; i++) {
+            result = result + " ";
+        }
+        return result;
     }
 
     /**
