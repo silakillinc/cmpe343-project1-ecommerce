@@ -193,19 +193,19 @@ public class Main {
                 UserRepository.LoginUser user = users.findLoginUser(username.strip());
 
                 if (user != null && PasswordHasher.matches(password, user.passwordHash())) {
-                    String fullName = user.name() + " " + user.surname();
-                    System.out.printf("%sLogin successful. Welcome, %s!%s%n",
-                            GREEN, fullName, RESET);
-
-                    switch (user.role()) {
-                        case "CUSTOMER" -> customerMenu(console, users, user.userId(), fullName, "Logout");
-                        case "SELLER" -> roleMenu(console, users, user.userId(), fullName, "Seller");
-                        case "ADMIN" -> {
-                            AdminRatingMenus.showAdmin(console, user.userId(), fullName,
-                                    () -> customerMenu(console, users, user.userId(), fullName, "Back"));
-                        }
-                        default -> printError("Unknown account role.");
+                    // the right subclass (Customer, Seller or Admin) is created,
+                    // but it is kept in a User variable: polymorphism
+                    User account = User.create(user.role(), user.userId(), user.username(),
+                            user.name(), user.surname());
+                    if (account == null) {
+                        printError("Unknown account role.");
+                        return;
                     }
+                    System.out.printf("%sLogin successful. Welcome, %s! (%s)%s%n",
+                            GREEN, account.getFullName(), account.getRoleName(), RESET);
+
+                    // each subclass opens its own menu
+                    account.openMenu(console, users);
                     return;
                 }
                 printError("Invalid username or password. Please try again.");
@@ -230,7 +230,7 @@ public class Main {
      * @param exitLabel label for the option that leaves this menu
      */
 
-            private static void customerMenu(Console console, UserRepository users, int userId,
+    static void customerMenu(Console console, UserRepository users, int userId,
                 String fullName, String exitLabel) {
         while (true) {
         System.out.printf("%n%sCustomer Menu (%s)%s%n", CYAN, fullName, RESET);
@@ -427,7 +427,7 @@ public class Main {
      * @param roleLabel role displayed in the menu heading
      */
 
-    private static void roleMenu(Console console,UserRepository users, int userId,
+    static void roleMenu(Console console,UserRepository users, int userId,
         String fullName, String roleLabel) {
         while (true) {
             System.out.printf("%n%s%s Menu (%s)%s%n", CYAN, roleLabel, fullName, RESET);
