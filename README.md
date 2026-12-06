@@ -146,6 +146,6 @@ The database password (`1234`) is written directly in the code. This was done on
 ## Contributions
 
 - **Şimal Ersuz:** product catalog, seller product management, seller sales statistics and the final bug fixes.
-- **[Name]:** …
-- **[Name]:** …
-- **[Name]:** …
+- **Sıla Kılınç:**Database setup and schema, registration and login, integration of the role menus into the main application, and completion of the cart, checkout, and coupon box game.
+- **Duru Kaya:** Initial implementation of the shopping cart.
+- **Orhun Bayraktar:** Seller application processing, admin operations, and product ratings.
