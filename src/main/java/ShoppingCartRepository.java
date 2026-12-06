@@ -19,7 +19,7 @@ public class ShoppingCartRepository {
      */
         public void addProduct(int userId, int productId, int quantity) throws SQLException {
             String productSql = """
-                    SELECT stock_quantity
+                    SELECT stock_quantity, seller_id
                     FROM products
                     WHERE product_id = ? AND is_active = TRUE
                     FOR UPDATE
@@ -47,6 +47,10 @@ public class ShoppingCartRepository {
                                 throw new IllegalStateException("Product not found or unavailable.");
                             }
                             stock = row.getInt("stock_quantity");
+                            // a seller cannot buy his/her own product
+                            if (row.getInt("seller_id") == userId) {
+                                throw new IllegalStateException("You cannot buy your own product.");
+                            }
                         }
                     }
     
