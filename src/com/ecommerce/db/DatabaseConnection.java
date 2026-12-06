@@ -13,25 +13,21 @@ public class DatabaseConnection {
 
     /** Address of the database. UTF-8 keeps Turkish letters correct. */
     private static final String DATABASE_URL =
-            "jdbc:mysql://localhost:3306/ecommerce_db?useUnicode=true&characterEncoding=UTF-8";
+            "jdbc:mysql://127.0.0.1:3306/ecommerce_db?useUnicode=true&characterEncoding=UTF-8";
 
-    /** Database user name given by the course. */
+    /** Database user name given in the project brief. */
     private static final String USER = "myuser";
+
+    /** Database password given in the project brief. */
+    private static final String PASSWORD = "1234";
 
     /**
      * Opens a new connection to the database.
-     * The password is read from the ECOMMERCE_DB_PASSWORD environment variable,
-     * so it is not written in the code. If the variable is not set,
-     * the course's default password is used.
      *
      * @return an open connection
      * @throws SQLException if MySQL is not running or the password is wrong
      */
     public static Connection getConnection() throws SQLException {
-        String password = System.getenv("ECOMMERCE_DB_PASSWORD");
-        if (password == null) {
-            password = "1234";
-        }
-        return DriverManager.getConnection(DATABASE_URL, USER, password);
+        return DriverManager.getConnection(DATABASE_URL, USER, PASSWORD);
     }
 }

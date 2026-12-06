@@ -4,6 +4,7 @@ import com.ecommerce.dao.ProductDAO;
 import com.ecommerce.model.Product;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import java.util.function.Supplier;
@@ -11,6 +12,7 @@ import java.util.function.Supplier;
 /**
  * Menu for browsing the products: list all, search by name,
  * list by category, and sort in ascending or descending order.
+ * Lists are sorted by name at first and shown 20 products per page.
  * Wrong inputs print a red message and the question is asked again.
  */
 public class ProductCatalogMenu {
@@ -25,7 +27,22 @@ public class ProductCatalogMenu {
     private static final String LINE =
             "------------------------------------------------------------------------------------------------------------";
 
+    /** Number of products shown on one page. */
+    private static final int PAGE_SIZE = 20;
+
+    /** Names of the sort fields; index 0 is not used. */
+    private static final String[] SORT_NAMES = {"", "name", "price", "rating", "stock"};
+
     private final Supplier<String> readLine;
+
+    /** Which list is open: 1 = all products, 2 = search, 3 = category. */
+    private int listMode;
+
+    /** Search word of the open list (used when listMode is 2). */
+    private String listKeyword;
+
+    /** Category of the open list (used when listMode is 3). */
+    private int listCategoryId;
     private ProductDAO productDAO;
 
     /** The cart to add products to; null means the user cannot add to a cart. */
@@ -97,16 +114,13 @@ public class ProductCatalogMenu {
     }
 
     /**
-     * Lists every product in the order the user chooses.
+     * Lists every product, sorted by name at first.
      *
      * @throws SQLException if the database cannot be reached
      */
     private void listAllProducts() throws SQLException {
-        int sortChoice = askSortField();
-        boolean ascending = askAscending();
-        List<Product> products = productDAO.getAllProducts(sortChoice, ascending);
-        printProducts(products);
-        askAddToCart(products);
+        listMode = 1;
+        browse();
     }
 
     /**
@@ -120,20 +134,12 @@ public class ProductCatalogMenu {
             System.out.print("Search word: ");
             keyword = readLine.get().trim();
             if (keyword.isEmpty()) {
-                System.out.println(RED + "Search word cannot be empty, please try again." + RESET);
+                System.out.println(RED + "[ERROR] Search word cannot be empty, please try again." + RESET);
             }
         }
-
-        int sortChoice = askSortField();
-        boolean ascending = askAscending();
-        List<Product> products = productDAO.searchByName(keyword, sortChoice, ascending);
-
-        if (products.isEmpty()) {
-            System.out.println(YELLOW + "No product matches \"" + keyword + "\"." + RESET);
-        } else {
-            printProducts(products);
-            askAddToCart(products);
-        }
+        listMode = 2;
+        listKeyword = keyword;
+        browse();
     }
 
     /**
@@ -145,13 +151,98 @@ public class ProductCatalogMenu {
         System.out.println("1) Home and Furniture");
         System.out.println("2) Stationery and Office");
         System.out.println("3) Electronics");
-        int categoryId = readInt("Category: ", 1, 3);
+        listMode = 3;
+        listCategoryId = readInt("Category: ", 1, 3);
+        browse();
+    }
 
-        int sortChoice = askSortField();
-        boolean ascending = askAscending();
-        List<Product> products = productDAO.getProductsByCategory(categoryId, sortChoice, ascending);
-        printProducts(products);
-        askAddToCart(products);
+    /**
+     * Reads the products of the current list (all, search or category)
+     * from the database in the given order.
+     *
+     * @param sortChoice 1 = name, 2 = price, 3 = rating, 4 = stock
+     * @param ascending  true for ascending order
+     * @return the products of the current list
+     * @throws SQLException if the database cannot be reached
+     */
+    private List<Product> loadProducts(int sortChoice, boolean ascending) throws SQLException {
+        if (listMode == 2) {
+            return productDAO.searchByName(listKeyword, sortChoice, ascending);
+        }
+        if (listMode == 3) {
+            return productDAO.getProductsByCategory(listCategoryId, sortChoice, ascending);
+        }
+        return productDAO.getAllProducts(sortChoice, ascending);
+    }
+
+    /**
+     * Shows the current list page by page (PAGE_SIZE products per page).
+     * The list starts sorted by name; the user can go to the next or
+     * previous page, change the sort order or add a product to the cart.
+     *
+     * @throws SQLException if the database cannot be reached
+     */
+    private void browse() throws SQLException {
+        int sortChoice = 1;
+        boolean ascending = true;
+        List<Product> products = loadProducts(sortChoice, ascending);
+        if (products.isEmpty()) {
+            System.out.println(YELLOW + "No products found." + RESET);
+            return;
+        }
+
+        int page = 1;
+        while (true) {
+            int totalPages = (products.size() + PAGE_SIZE - 1) / PAGE_SIZE;
+
+            // copy only the products of this page into a new list
+            List<Product> pageItems = new ArrayList<>();
+            int from = (page - 1) * PAGE_SIZE;
+            for (int i = from; i < from + PAGE_SIZE && i < products.size(); i++) {
+                pageItems.add(products.get(i));
+            }
+
+            printProducts(pageItems);
+            String direction = "descending";
+            if (ascending) {
+                direction = "ascending";
+            }
+            System.out.println("Page " + page + " of " + totalPages + "  |  " + products.size()
+                    + " product(s)  |  sorted by " + SORT_NAMES[sortChoice] + " (" + direction + ")");
+
+            String options = "N) Next page  P) Previous page  S) Change sort";
+            if (cartHandler != null) {
+                options = options + "  A) Add to cart";
+            }
+            System.out.println(CYAN + options + "  0) Back" + RESET);
+            System.out.print("Your choice: ");
+            String command = readLine.get().trim();
+
+            if (command.equalsIgnoreCase("N")) {
+                if (page < totalPages) {
+                    page++;
+                } else {
+                    System.out.println(RED + "[ERROR] This is the last page." + RESET);
+                }
+            } else if (command.equalsIgnoreCase("P")) {
+                if (page > 1) {
+                    page--;
+                } else {
+                    System.out.println(RED + "[ERROR] This is the first page." + RESET);
+                }
+            } else if (command.equalsIgnoreCase("S")) {
+                sortChoice = askSortField();
+                ascending = askAscending();
+                products = loadProducts(sortChoice, ascending);
+                page = 1;
+            } else if (command.equalsIgnoreCase("A") && cartHandler != null) {
+                askAddToCart(pageItems);
+            } else if (command.equals("0")) {
+                return;
+            } else {
+                System.out.println(RED + "[ERROR] \"" + command + "\" is not a valid choice." + RESET);
+            }
+        }
     }
 
     /**
@@ -168,7 +259,7 @@ public class ProductCatalogMenu {
         }
 
         while (true) {
-            int productId = readInt("Enter product ID to add to cart (0 to skip): ", 0, Integer.MAX_VALUE);
+            int productId = readInt("Enter product ID to add to cart (0 to cancel): ", 0, Integer.MAX_VALUE);
             if (productId == 0) {
                 return;
             }
@@ -182,16 +273,15 @@ public class ProductCatalogMenu {
             }
 
             if (chosen == null) {
-                System.out.println(RED + "Product " + productId + " is not in the list above." + RESET);
+                System.out.println(RED + "[ERROR] Product " + productId + " is not on this page." + RESET);
             } else if (chosen.getStockQuantity() == 0) {
-                System.out.println(RED + chosen.getName() + " is out of stock." + RESET);
+                System.out.println(RED + "[ERROR] " + chosen.getName() + " is out of stock." + RESET);
             } else {
                 int quantity = readInt("Quantity (1-" + chosen.getStockQuantity() + "): ",
                         1, chosen.getStockQuantity());
+                // if adding fails, the cart prints the reason itself
                 if (cartHandler.addToCart(productId, quantity)) {
                     System.out.println(GREEN + quantity + " x " + chosen.getName() + " added to your cart." + RESET);
-                } else {
-                    System.out.println(RED + "The product could not be added to your cart." + RESET);
                 }
                 return;
             }
@@ -248,7 +338,7 @@ public class ProductCatalogMenu {
         }
 
         System.out.println(LINE);
-        System.out.println(products.size() + " product(s) listed. (Prices do not include VAT.)");
+        System.out.println("(Prices do not include VAT.)");
     }
 
     /**
@@ -270,9 +360,9 @@ public class ProductCatalogMenu {
                 if (number >= min && number <= max) {
                     return number;
                 }
-                System.out.println(RED + "Please enter a number between " + min + " and " + max + "." + RESET);
+                System.out.println(RED + "[ERROR] Please enter a number between " + min + " and " + max + "." + RESET);
             } catch (NumberFormatException e) {
-                System.out.println(RED + "\"" + text + "\" is not a number, please try again." + RESET);
+                System.out.println(RED + "[ERROR] \"" + text + "\" is not a number, please try again." + RESET);
             }
         }
     }

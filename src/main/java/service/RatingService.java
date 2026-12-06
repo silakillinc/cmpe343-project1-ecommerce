@@ -11,6 +11,9 @@ import java.sql.SQLException;
 
 public class RatingService {
 
+    private static final String RESET = "\u001B[0m";
+    private static final String RED = "\u001B[31m";
+
     private final Connection connection;
 
     /**
@@ -94,17 +97,17 @@ public class RatingService {
         throws SQLException {
 
         if (score < 1 || score > 5) {
-            System.out.println("Rating must be between 1 and 5.");
+            System.out.println(RED + "[ERROR] Rating must be between 1 and 5." + RESET);
             return false;
         }
 
         if (!hasPurchasedProduct(userId, productId)) {
-            System.out.println("You can only rate purchased products.");
+            System.out.println(RED + "[ERROR] You can only rate purchased products." + RESET);
             return false;
         }
 
         if (hasAlreadyRated(userId, productId)) {
-            System.out.println("You have already rated this product.");
+            System.out.println(RED + "[ERROR] You have already rated this product." + RESET);
             return false;
         }
 
