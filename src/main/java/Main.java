@@ -15,14 +15,15 @@ public class Main {
     private static final String CYAN = "\u001B[36m";
     private static final String GREEN = "\u001B[32m";
     private static final String RED = "\u001B[31m";
+    private static final String YELLOW = "\u001B[33m";
     private static final String RESET = "\u001B[0m";
     public static void main(String[] args) {
         Console console = System.console();
         if (console == null) {
-            System.out.println("Run this application from a terminal.");
+            printError("Run this application from a terminal.");
             return;
         }
-        animate("Starting the E-Commerce Application");
+        showStartupAnimation();
         UserRepository users = new UserRepository();
 
         while (true) {
@@ -32,138 +33,191 @@ public class Main {
             System.out.println("0. Exit");
 
             String choice = console.readLine("Choose an option: ");
-            if (choice == null ) {
+            if (choice == null) {
+                showShutdownAnimation();
                 return;
             }
             if (choice.strip().equals("0")) {
-                animate("Closing the E-Commerce Application");
+                showShutdownAnimation();
                 return;
             }
 
             switch (choice.strip()) {
                 case "1" -> login(console, users);
                 case "2" -> register(console, users);
-                default -> System.out.println("Invalid option.");
+                default -> printError("Invalid option.");
             }
         }
     }
     /**
- * Validates registration details and creates a customer account.
- *
- * @param console terminal used to read input
- * @param users repository used to check and save the account
- */
-private static void register(Console console, UserRepository users) {
-    char[] password = null;
+     * Asks for the registration details one by one and creates a customer account.
+     * If a value is wrong, an error is shown and only that field is asked again.
+     * Pressing Enter on an empty line cancels the registration.
+     *
+     * @param console terminal used to read input
+     * @param users repository used to check and save the account
+     */
+    private static void register(Console console, UserRepository users) {
+        char[] password = null;
+        printInfo("Register a new account (press Enter on an empty line to cancel).");
 
-    try {
-        String username = console.readLine("Username: ");
-        if (username == null) {
-            return;
-        }
-        username = username.strip();
-        if (username.isEmpty() || username.codePointCount(0, username.length()) > 30) {
-            System.out.println(RED + "Username must contain 1 to 30 characters." + RESET);
-            return;
-        }
-        if (users.findLoginUser(username) != null) {
-            System.out.println(RED + "Username is already in use." + RESET);
-            return;
-        }
+        try {
+            // 1) username: 1-30 characters and not used before
+            String username;
+            while (true) {
+                username = console.readLine("Username (1-30 characters): ");
+                if (username == null || username.isBlank()) {
+                    printInfo("Registration cancelled.");
+                    return;
+                }
+                username = username.strip();
+                if (username.codePointCount(0, username.length()) > 30) {
+                    printError("Username must contain 1 to 30 characters.");
+                } else if (users.findLoginUser(username) != null) {
+                    printError("Username is already in use. Please choose another one.");
+                } else {
+                    break;
+                }
+            }
 
-        String name = console.readLine("First name: ");
-        String surname = console.readLine("Last name: ");
-        if (name == null || surname == null) {
-            return;
-        }
-        name = name.strip();
-        surname = surname.strip();
-        if (name.isEmpty() || surname.isEmpty()
-                || name.codePointCount(0, name.length()) > 50
-                || surname.codePointCount(0, surname.length()) > 50) {
-            System.out.println(RED + "First and last names must each contain 1 to 50 characters." + RESET);
-            return;
-        }
+            // 2) first name and 3) last name: 1-50 characters
+            String name = readName(console, "First name (1-50 characters): ");
+            if (name == null) {
+                printInfo("Registration cancelled.");
+                return;
+            }
+            String surname = readName(console, "Last name (1-50 characters): ");
+            if (surname == null) {
+                printInfo("Registration cancelled.");
+                return;
+            }
 
-        String email = console.readLine("Email: ");
-        if (email == null) {
-            return;
-        }
-        email = email.strip();
-        if (email.length() > 100
-                || !email.matches("[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+")) {
-            System.out.println(RED + "Enter an email like name@example.com (up to 100 characters)." + RESET);
-            return;
-        }
+            // 4) email: must look like name@example.com
+            String email;
+            while (true) {
+                email = console.readLine("Email (e.g. name@example.com): ");
+                if (email == null || email.isBlank()) {
+                    printInfo("Registration cancelled.");
+                    return;
+                }
+                email = email.strip();
+                if (email.length() <= 100
+                        && email.matches("[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+")) {
+                    break;
+                }
+                printError("Invalid email. Enter an email like name@example.com (up to 100 characters).");
+            }
 
-        password = console.readPassword("Account password: ");
-        if (password == null) {
-            return;
-        }
-        if (password.length == 0) {
-            System.out.println(RED + "Password cannot be empty." + RESET);
-            return;
-        }
+            // 5) password: at least 4 characters, typed twice
+            while (true) {
+                password = console.readPassword("Account password (at least 4 characters): ");
+                if (password == null || password.length == 0) {
+                    printInfo("Registration cancelled.");
+                    return;
+                }
+                if (password.length < 4) {
+                    printError("Password must contain at least 4 characters.");
+                    Arrays.fill(password, '\0');
+                    continue;
+                }
+                char[] again = console.readPassword("Repeat the password: ");
+                boolean same = again != null && Arrays.equals(password, again);
+                if (again != null) {
+                    Arrays.fill(again, '\0');
+                }
+                if (same) {
+                    break;
+                }
+                printError("Passwords do not match. Please try again.");
+                Arrays.fill(password, '\0');
+            }
 
-        users.createUser(username, PasswordHasher.hash(password), name, surname, email);
-        System.out.println(GREEN + "Registration successful." + RESET);
-    } catch (SQLException exception) {
-        if (exception.getErrorCode() == 1062) {
-            System.out.println(RED + "Username or email is already in use." + RESET);
-        } else {
-            System.out.println(RED + "Registration failed. Please try again." + RESET);
-        }
-    } catch (GeneralSecurityException exception) {
-        System.out.println(RED + "Could not process the account password." + RESET);
-    } finally {
-        if (password != null) {
-            Arrays.fill(password, '\0');
+            users.createUser(username, PasswordHasher.hash(password), name, surname, email);
+            printSuccess("Registration successful. You can now log in as " + username + ".");
+        } catch (SQLException exception) {
+            if (exception.getErrorCode() == 1062) {
+                printError("Username or email is already in use.");
+            } else {
+                printError("Registration failed. Please make sure the MySQL server is running.");
+            }
+        } catch (GeneralSecurityException exception) {
+            printError("Could not process the account password.");
+        } finally {
+            if (password != null) {
+                Arrays.fill(password, '\0');
+            }
         }
     }
-}
-    
+
+    /**
+     * Reads a first or last name until it has 1 to 50 characters.
+     *
+     * @param console terminal used to read input
+     * @param prompt text shown to the user
+     * @return the name, or null if the user pressed Enter to cancel
+     */
+    private static String readName(Console console, String prompt) {
+        while (true) {
+            String value = console.readLine(prompt);
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            value = value.strip();
+            if (value.codePointCount(0, value.length()) <= 50) {
+                return value;
+            }
+            printError("Name must contain 1 to 50 characters.");
+        }
+    }
 
     /**
      * Verifies the supplied credentials and opens the menu for the user's role.
+     * After a wrong username or password the user can try again.
      * @param console terminal used to read input
      * @param users repository used to look up the account
      */
 
     private static void login(Console console, UserRepository users) {
-        String username = console.readLine("Username: ");
-        if (username == null || username.isBlank()) {
-            return;
-        }
-
-        char[] password = console.readPassword("Account password: ");
-        if (password == null) {
-            return;
-        }
-
-        try {
-            UserRepository.LoginUser user = users.findLoginUser(username.strip());
-
-            if (user != null && PasswordHasher.matches(password, user.passwordHash())) {
-                String fullName = user.name() + " " + user.surname();
-                System.out.printf("%sLogin successful. Welcome, %s!%s%n",
-                        GREEN, fullName, RESET);
-
-                switch (user.role()) {
-                    case "CUSTOMER" -> customerMenu(console, users, user.userId(), fullName, "Logout");
-                    case "SELLER" -> roleMenu(console, users, user.userId(), fullName, "Seller");
-                    case "ADMIN" -> {
-                        AdminRatingMenus.showAdmin(console, user.userId(), fullName,
-                                () -> customerMenu(console, users, user.userId(), fullName, "Back"));
-                    }
-                    default -> System.out.println("Unknown account role.");
-                }
-            } else {
-                System.out.println(RED + "Invalid username or password." + RESET);
+        while (true) {
+            String username = console.readLine("Username (Enter to go back): ");
+            if (username == null || username.isBlank()) {
+                return;
             }
-        } catch (SQLException | GeneralSecurityException exception) {
-            System.out.println("Could not complete login.");
-        } finally {
-            Arrays.fill(password, '\0');
+
+            char[] password = console.readPassword("Account password: ");
+            if (password == null) {
+                return;
+            }
+
+            try {
+                UserRepository.LoginUser user = users.findLoginUser(username.strip());
+
+                if (user != null && PasswordHasher.matches(password, user.passwordHash())) {
+                    String fullName = user.name() + " " + user.surname();
+                    System.out.printf("%sLogin successful. Welcome, %s!%s%n",
+                            GREEN, fullName, RESET);
+
+                    switch (user.role()) {
+                        case "CUSTOMER" -> customerMenu(console, users, user.userId(), fullName, "Logout");
+                        case "SELLER" -> roleMenu(console, users, user.userId(), fullName, "Seller");
+                        case "ADMIN" -> {
+                            AdminRatingMenus.showAdmin(console, user.userId(), fullName,
+                                    () -> customerMenu(console, users, user.userId(), fullName, "Back"));
+                        }
+                        default -> printError("Unknown account role.");
+                    }
+                    return;
+                }
+                printError("Invalid username or password. Please try again.");
+            } catch (SQLException exception) {
+                printError("Could not connect to the database. Please make sure the MySQL server is running.");
+                return;
+            } catch (GeneralSecurityException exception) {
+                printError("Could not check the password.");
+                return;
+            } finally {
+                Arrays.fill(password, '\0');
+            }
         }
     }
 
@@ -206,29 +260,116 @@ private static void register(Console console, UserRepository users) {
         case "7" -> claimOrderReward(console, userId);
         case "8" -> AdminRatingMenus.applyForSeller(userId);
         case "9" -> AdminRatingMenus.rateProduct(console, userId);
-        default -> System.out.println("Invalid option.");
+        default -> printError("Invalid option.");
         }
         }
         }
 
-        /**
-     * Prints a message followed by an animated sequence of dots.
-     * @param message startup or shutdown message
+    /**
+     * Shows the colorful ASCII logo and a loading bar when the program starts.
      */
+    private static void showStartupAnimation() {
+        String[] logo = {
+            "  _____            ____   _                  ",
+            " | ____|          / ___| | |__    ___   _ __  ",
+            " |  _|    _____   \\___ \\ | '_ \\  / _ \\ | '_ \\ ",
+            " | |___  |_____|   ___) || | | || (_) || |_) |",
+            " |_____|          |____/ |_| |_| \\___/ | .__/ ",
+            "                                       |_|    "
+        };
+        String[] colors = {RED, YELLOW, GREEN, CYAN, "\u001B[34m", "\u001B[35m"};
 
-    private static void animate(String message) {
-        System.out.print(message);
-        for (int step = 0; step < 3; step++) {
-            System.out.print(".");
-            System.out.flush();
-            try {
-                Thread.sleep(200);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                break;
+        System.out.println();
+        for (int i = 0; i < logo.length; i++) {
+            System.out.println(colors[i] + logo[i] + RESET);
+            pause(120);
+        }
+        System.out.println(CYAN + "      Terminal E-Commerce Application" + RESET);
+        System.out.println();
+        showProgressBar("Loading ");
+    }
+
+    /**
+     * Shows a closing bar and a goodbye box when the program ends.
+     */
+    private static void showShutdownAnimation() {
+        System.out.println();
+        showProgressBar("Closing ");
+        String[] goodbye = {
+            "+--------------------------------------+",
+            "|   Thank you for shopping with us!    |",
+            "|              Goodbye :)              |",
+            "+--------------------------------------+"
+        };
+        for (int i = 0; i < goodbye.length; i++) {
+            System.out.println(YELLOW + goodbye[i] + RESET);
+            pause(150);
+        }
+    }
+
+    /**
+     * Draws a bar that fills from 0% to 100%.
+     *
+     * @param label text written before the bar
+     */
+    private static void showProgressBar(String label) {
+        int width = 30;
+        for (int step = 0; step <= width; step++) {
+            String bar = "";
+            for (int i = 0; i < width; i++) {
+                if (i < step) {
+                    bar = bar + "#";
+                } else {
+                    bar = bar + " ";
+                }
             }
+            int percent = step * 100 / width;
+            // \r moves the cursor to the start of the line, so the bar is drawn again on the same line
+            System.out.print("\r" + label + GREEN + "[" + bar + "] " + percent + "%" + RESET);
+            System.out.flush();
+            pause(40);
         }
         System.out.println();
+    }
+
+    /**
+     * Waits for the given time so the animation can be seen.
+     *
+     * @param milliseconds how long to wait
+     */
+    private static void pause(int milliseconds) {
+        try {
+            Thread.sleep(milliseconds);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Prints an error message in red with an [ERROR] label.
+     *
+     * @param message text of the error
+     */
+    private static void printError(String message) {
+        System.out.println(RED + "[ERROR] " + message + RESET);
+    }
+
+    /**
+     * Prints an information message in yellow.
+     *
+     * @param message text of the message
+     */
+    private static void printInfo(String message) {
+        System.out.println(YELLOW + message + RESET);
+    }
+
+    /**
+     * Prints a success message in green.
+     *
+     * @param message text of the message
+     */
+    private static void printSuccess(String message) {
+        System.out.println(GREEN + message + RESET);
     }
 
     /**
@@ -262,10 +403,10 @@ private static void register(Console console, UserRepository users) {
                     if ("Seller".equals(roleLabel)) {
                         showSellerMenu(console, userId, choice.strip());
                     } else {
-                        System.out.println("Invalid option.");
+                        printError("Invalid option.");
                     }
                 }
-                default -> System.out.println("Invalid option.");
+                default -> printError("Invalid option.");
             }
         }
     }
@@ -329,7 +470,7 @@ private static void showSellerMenu(Console console, int sellerId, String choice)
             };
     
             if (field == null) {
-                System.out.println("Invalid option.");
+                printError("Invalid option.");
                 continue;
             }
     
@@ -343,28 +484,28 @@ private static void showSellerMenu(Console console, int sellerId, String choice)
                         if (users.changeAccountField(userId, field, value)) {
                             System.out.println(GREEN + field.label + " updated." + RESET);
                         } else {
-                            System.out.println("That is already the current value.");
+                            printInfo("That is already the current value.");
                         }
                     }
                     case "4", "5", "6" -> {
                         String answer = console.readLine("Undo the latest change to %s? (y/N): ", field.label);
                         if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
-                            System.out.println("Undo cancelled.");
+                            printInfo("Undo cancelled.");
                             continue;
                         }
                         if (users.undoLastAccountChange(userId, field)) {
                             System.out.println(GREEN + field.label + " restored." + RESET);
                         } else {
-                            System.out.println("There is no change to undo for this field.");
+                            printInfo("There is no change to undo for this field.");
                         }
                     }
                 }
             } catch (IllegalArgumentException exception) {
-                System.out.println(RED + exception.getMessage() + RESET);
+                System.out.println(RED + "[ERROR] " + exception.getMessage() + RESET);
             } catch (java.sql.SQLIntegrityConstraintViolationException exception) {
-                System.out.println(RED + "That value may already be in use. No change was saved." + RESET);
+                System.out.println(RED + "[ERROR] That value may already be in use. No change was saved." + RESET);
             } catch (SQLException exception) {
-                System.out.println(RED + "Could not save the change. Please try again." + RESET);
+                System.out.println(RED + "[ERROR] Could not save the change. Please try again." + RESET);
             }
          
         }
@@ -391,7 +532,7 @@ private static void showCatalog(Console console, int userId) {
                 cart.addProduct(userId, productId, quantity);
                 return true;
             } catch (IllegalStateException exception) {
-                System.out.println(exception.getMessage());
+                printError(exception.getMessage());
                 return false;
             }
         }).show();
@@ -409,7 +550,7 @@ private static void showCatalog(Console console, int userId) {
         try {
             var lines = new ShoppingCartRepository().findCartLines(userId);
             if (lines.isEmpty()) {
-                System.out.println("Your cart is empty.");
+                printInfo("Your cart is empty.");
                 return;
             }
 
@@ -428,7 +569,7 @@ private static void showCatalog(Console console, int userId) {
             System.out.printf(GREEN + "Total before coupon: %.2f TL" + RESET + "%n",
         totals.totalBeforeCoupon());
         } catch (SQLException exception) {
-            System.out.println("Could not load your cart. Please try again.");
+            printError("Could not load your cart. Please try again.");
         }
     }
         /**
@@ -446,19 +587,19 @@ private static void showCatalog(Console console, int userId) {
             try {
                 int productId = Integer.parseInt(input.strip());
                 if (productId <= 0) {
-                    System.out.println("Enter a positive product ID.");
+                    printError("Enter a positive product ID.");
                     return;
                 }
     
                 if (new ShoppingCartRepository().removeProduct(userId, productId)) {
-                    System.out.println("Product removed from cart.");
+                    printSuccess("Product removed from cart.");
                 } else {
-                    System.out.println("That product is not in your cart.");
+                    printError("That product is not in your cart.");
                 }
             } catch (NumberFormatException exception) {
-                System.out.println("Enter a whole number for the product ID.");
+                printError("Enter a whole number for the product ID.");
             } catch (SQLException exception) {
-                System.out.println("Could not remove the product from your cart.");
+                printError("Could not remove the product from your cart.");
             }
         }
         /**
@@ -486,16 +627,16 @@ private static void showCatalog(Console console, int userId) {
     
                 String answer = console.readLine("Place order with Cash on Delivery? (y/N): ");
                 if (answer == null || !answer.strip().equalsIgnoreCase("y")) {
-                    System.out.println("Checkout cancelled.");
+                    printInfo("Checkout cancelled.");
                     return;
                 }
     
                 int orderId = service.checkout(userId, couponCode, quote.total());
-                System.out.printf("Order #%d completed. Payment method: Cash on Delivery.%n", orderId);
+                System.out.printf(GREEN + "Order #%d completed. Payment method: Cash on Delivery." + RESET + "%n", orderId);
             } catch (IllegalStateException exception) {
-                System.out.println(RED + exception.getMessage() + RESET);
+                System.out.println(RED + "[ERROR] " + exception.getMessage() + RESET);
             } catch (SQLException exception) {
-                System.out.println(RED + "Checkout failed. Please try again." + RESET);
+                System.out.println(RED + "[ERROR] Checkout failed. Please try again." + RESET);
             }
         }
         /**
@@ -507,7 +648,7 @@ private static void showCatalog(Console console, int userId) {
             try {
                 var orders = new CheckoutService().findOrders(userId);
                 if (orders.isEmpty()) {
-                    System.out.println("You have no orders yet.");
+                    printInfo("You have no orders yet.");
                     return;
                 }
     
@@ -517,7 +658,7 @@ private static void showCatalog(Console console, int userId) {
                             order.id(), order.createdAt(), order.total(), order.status());
                 }
             } catch (SQLException exception) {
-                System.out.println(RED + "Could not load your order history." + RESET);
+                System.out.println(RED + "[ERROR] Could not load your order history." + RESET);
             }
         }
             /**
@@ -535,7 +676,7 @@ private static void showCatalog(Console console, int userId) {
         try {
             int orderId = Integer.parseInt(input.strip());
             if (orderId <= 0) {
-                System.out.println("Enter a positive order ID.");
+                printError("Enter a positive order ID.");
                 return;
             }
 
@@ -558,20 +699,20 @@ private static void showCatalog(Console console, int userId) {
                 break;
             }
         
-            System.out.println("Please enter 1, 2, or 3.");
+            printError("Please enter 1, 2, or 3.");
         }
         
         CheckoutService.BoxReward reward = boxes.get(boxNumber - 1);
         String code = new CheckoutService().claimOrderReward(userId, orderId, reward);
-        System.out.printf("Box %d revealed %s! Coupon code: %s%n",
+        System.out.printf(GREEN + "Box %d revealed %s! Coupon code: %s" + RESET + "%n",
                 boxNumber, reward.description(), code);
                 
         } catch (NumberFormatException exception) {
-            System.out.println("Enter a whole number for the order ID.");
+            printError("Enter a whole number for the order ID.");
         } catch (IllegalStateException exception) {
-            System.out.println(RED + exception.getMessage() + RESET);
+            System.out.println(RED + "[ERROR] " + exception.getMessage() + RESET);
         } catch (SQLException exception) {
-            System.out.println(RED + "Could not claim the reward. Please try again." + RESET);
+            System.out.println(RED + "[ERROR] Could not claim the reward. Please try again." + RESET);
         }
     }
     } 
