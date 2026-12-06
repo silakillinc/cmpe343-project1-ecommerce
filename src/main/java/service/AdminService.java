@@ -11,6 +11,11 @@ import java.sql.SQLException;
 
 public class AdminService {
 
+    private static final String RESET = "\u001B[0m";
+    private static final String RED = "\u001B[31m";
+    private static final String YELLOW = "\u001B[33m";
+    private static final String CYAN = "\u001B[36m";
+
     private final Connection connection;
 
     /**
@@ -56,7 +61,7 @@ public class AdminService {
             throws SQLException {
 
         if (!isAdmin(adminId)) {
-            System.out.println("Access denied.");
+            System.out.println(RED + "[ERROR] Access denied." + RESET);
             return;
         }
 
@@ -68,7 +73,7 @@ public class AdminService {
         try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
 
-            System.out.println("=== Pending Seller Applications ===");
+            System.out.println(CYAN + "=== Pending Seller Applications ===" + RESET);
 
             boolean found = false;
 
@@ -85,7 +90,7 @@ public class AdminService {
             }
 
             if (!found) {
-                System.out.println("No pending applications.");
+                System.out.println(YELLOW + "No pending applications." + RESET);
 
             }
         }
@@ -318,7 +323,7 @@ public void viewAllUsers(int adminId)
     throws SQLException {
 
     if (!isAdmin(adminId)) {
-        System.out.println("Access denied.");
+        System.out.println(RED + "[ERROR] Access denied." + RESET);
         return;
     }
 
@@ -329,7 +334,7 @@ public void viewAllUsers(int adminId)
     try (PreparedStatement statement = connection.prepareStatement(sql);
          ResultSet result = statement.executeQuery()) {
 
-        System.out.println("=== All Users ===");
+        System.out.println(CYAN + "=== All Users ===" + RESET);
 
         while (result.next()) {
 
@@ -356,7 +361,7 @@ public void viewAllProducts(int adminId)
     throws SQLException {
 
     if (!isAdmin(adminId)) {
-        System.out.println("Access denied.");
+        System.out.println(RED + "[ERROR] Access denied." + RESET);
         return;
     }
 
@@ -371,7 +376,7 @@ public void viewAllProducts(int adminId)
     try (PreparedStatement statement = connection.prepareStatement(sql);
          ResultSet result = statement.executeQuery()) {
 
-        System.out.println("=== All Products ===");
+        System.out.println(CYAN + "=== All Products ===" + RESET);
 
         while (result.next()) {
 
@@ -402,7 +407,7 @@ public void viewStatistics(int adminId)
     throws SQLException {
 
     if (!isAdmin(adminId)) {
-        System.out.println("Access denied.");
+        System.out.println(RED + "[ERROR] Access denied." + RESET);
         return;
     }
 
@@ -431,7 +436,7 @@ public void viewStatistics(int adminId)
 
         if (result.next()) {
 
-            System.out.println("=== System Statistics ===");
+            System.out.println(CYAN + "=== System Statistics ===" + RESET);
 
             System.out.println("Total users: " + result.getInt("total_users"));
 

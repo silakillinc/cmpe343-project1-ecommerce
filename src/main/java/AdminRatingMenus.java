@@ -10,6 +10,9 @@ import service.SellerApplicationService;
 final class AdminRatingMenus {
     private static final String CYAN = "\u001B[36m";
     private static final String RESET = "\u001B[0m";
+    private static final String RED = "\u001B[31m";
+    private static final String GREEN = "\u001B[32m";
+    private static final String YELLOW = "\u001B[33m";
 
     private AdminRatingMenus() {
     }
@@ -23,7 +26,7 @@ final class AdminRatingMenus {
             boolean submitted = new SellerApplicationService(connection).applyForSeller(userId);
             printResult(submitted, "Seller application submitted.", "You are not eligible to apply at this time.");
         } catch (SQLException exception) {
-            System.out.println("Could not submit the seller application. Please try again.");
+            System.out.println(RED + "[ERROR] Could not submit the seller application. Please try again." + RESET);
         }
     }
 
@@ -42,7 +45,7 @@ final class AdminRatingMenus {
             return;
         }
         if (score > 5) {
-            System.out.println("Rating must be between 1 and 5.");
+            System.out.println(RED + "[ERROR] Rating must be between 1 and 5." + RESET);
             return;
         }
         String comment = console.readLine("Comment (optional, up to 255 characters): ");
@@ -50,17 +53,17 @@ final class AdminRatingMenus {
             return;
         }
         if (comment.codePointCount(0, comment.length()) > 255) {
-            System.out.println("Comment must be at most 255 characters.");
+            System.out.println(RED + "[ERROR] Comment must be at most 255 characters." + RESET);
             return;
         }
 
         try (Connection connection = DatabaseConnection.getConnection()) {
             RatingService ratings = new RatingService(connection);
             if (ratings.rateProduct(userId, productId, score, comment.isBlank() ? null : comment.strip())) {
-                System.out.println("Rating saved.");
+                System.out.println(GREEN + "Rating saved." + RESET);
             }
         } catch (SQLException exception) {
-            System.out.println("Could not save the rating. Please try again.");
+            System.out.println(RED + "[ERROR] Could not save the rating. Please try again." + RESET);
         }
     }
 
@@ -92,7 +95,7 @@ final class AdminRatingMenus {
                 case "1" -> openCustomerMenu.run();
                 case "2", "3", "4", "5", "6", "7", "8" ->
                         runAdminAction(console, adminId, input.strip());
-                default -> System.out.println("Invalid option.");
+                default -> System.out.println(RED + "[ERROR] Invalid option." + RESET);
             }
         }
     }
@@ -109,6 +112,8 @@ final class AdminRatingMenus {
             switch (choice) {
                 case "2" -> admin.viewPendingApplications(adminId);
                 case "3", "4" -> {
+                    // show the pending applications first, so the admin can see the IDs
+                    admin.viewPendingApplications(adminId);
                     Integer applicantId = readPositiveInt(console, "Applicant user ID (Enter to cancel): ");
                     if (applicantId == null) {
                         return;
@@ -127,7 +132,7 @@ final class AdminRatingMenus {
                 case "8" -> admin.viewStatistics(adminId);
             }
         } catch (SQLException exception) {
-            System.out.println("Could not complete the administrative action. Please try again.");
+            System.out.println(RED + "[ERROR] Could not complete the administrative action. Please try again." + RESET);
         }
     }
 
@@ -150,7 +155,7 @@ final class AdminRatingMenus {
         } catch (NumberFormatException exception) {
             // Report invalid numerical input below.
         }
-        System.out.println("Enter a positive whole number.");
+        System.out.println(RED + "[ERROR] Enter a positive whole number." + RESET);
         return null;
     }
 
@@ -161,6 +166,10 @@ final class AdminRatingMenus {
      * @param failureMessage message when no record changed
      */
     private static void printResult(boolean success, String successMessage, String failureMessage) {
-        System.out.println(success ? successMessage : failureMessage);
+        if (success) {
+            System.out.println(GREEN + successMessage + RESET);
+        } else {
+            System.out.println(YELLOW + failureMessage + RESET);
+        }
     }
 }
