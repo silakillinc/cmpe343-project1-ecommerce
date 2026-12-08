@@ -2,9 +2,9 @@
 
 ## Group 29
 
--- Name --     -- ID --
+-- Name --    
 Sıla Kılınç 
-Şimal Ersuz  (20231701065)
+Şimal Ersuz  
 Duru Kaya
 Orhun Bayraktar
 
